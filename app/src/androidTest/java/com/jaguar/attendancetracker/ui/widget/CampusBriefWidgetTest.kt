@@ -90,6 +90,27 @@ class CampusBriefWidgetTest {
         } finally { db.close() }
     }
 
+    @Test fun campusBriefRenderingKeepsZeroUnknownAndLargeTextDistinct() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val date = LocalDate.of(2026, 11, 20)
+        val knownZero = CampusBriefCounts(date, 0, 0, 0, 0)
+        val compact = campusBriefLayout(148f, 116f, 1f)
+        val expanded = campusBriefLayout(220f, 154f, 1f)
+        assertEquals(BriefLayout.COMPACT, compact)
+        assertEquals(BriefLayout.COMPACT, campusBriefLayout(225f, 145f, 1f))
+        assertEquals(BriefLayout.EXPANDED, expanded)
+        assertEquals(BriefLayout.OPEN_ONLY, campusBriefLayout(220f, 154f, 2f))
+        assertEquals(listOf(context.getString(R.string.campus_brief_unavailable)),
+            campusBriefLines(context, null, expanded))
+        val compactLines = campusBriefLines(context, knownZero, compact)
+        assertEquals(2, compactLines.size)
+        assertEquals(context.getString(R.string.campus_brief_saved, 0, 0), compactLines.last())
+        val expandedLines = campusBriefLines(context, knownZero, expanded)
+        assertEquals(3, expandedLines.size)
+        assertEquals(context.getString(R.string.campus_brief_upcoming, 0, 0), expandedLines.last())
+        assertTrue(campusBriefLines(context, knownZero, BriefLayout.OPEN_ONLY).isEmpty())
+    }
+
     @Test fun campusBriefRegistersSeparatelyAndWarmIntentNavigatesToToday() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val campus = ComponentName(context, CampusBriefWidgetReceiver::class.java)
@@ -103,6 +124,8 @@ class CampusBriefWidgetTest {
         val start = campusBriefTodayIntent(context)
         assertEquals(ComponentName(context, MainActivity::class.java), start.component)
         assertEquals(OPEN_CAMPUS_BRIEF_TODAY, start.action)
+        assertNull(start.extras)
+        assertNull(start.data)
         compose.onNodeWithText(context.getString(R.string.exams_title)).performClick()
         compose.onNodeWithText(context.getString(R.string.exams_intro)).assertIsDisplayed()
         val activity = compose.activity

@@ -701,3 +701,9 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 - Save an exam with only a title; verify **Date TBD**, no permission prompt, and no reminder action until a date is set. Check today, future, undated, and past labels across the local date boundary. Historical exams stay editable.
 - On an upcoming dated exam, review **Day before** (18:00) and **Morning of** (08:00) in the shown time zone. Neither preset schedules on selection. Check the exact reviewed time and zone; a past time must not enable. Verify a custom selection still works.
 - Save a reminder only after explicit confirmation. Confirm the card displays the queued local time only when notifications are allowed and work is queued; denial must not look scheduled. Editing an exam date requires fresh reminder consent. Check approximate delivery on a device separately.
+
+### Campus Brief and Quick Pin launcher privacy
+
+- Place **Campus Brief** at compact and expanded sizes. Compact shows only the dated snapshot and saved attendance counts; expanded adds the next seven days of open due tasks and dated exams. Neither size exposes names or titles. The saved counts do not imply the timetable has no other classes.
+- Compare a real zero snapshot with unavailable counts; unavailable must not display zeros. At 150–200% system text, verify the title and **Open Today** remain readable and that a partially clipped number is not presented. Check both light and dark modes and at least one real launcher, since the focused CI checks the data and layout selection, not launcher rendering.
+- Verify **Quick Pin** shows only an add action, never saved tasks. The separate **Tracker** widget remains the detailed, opt-in view that can display subject names; use Campus Brief when detail should not appear on the launcher.
