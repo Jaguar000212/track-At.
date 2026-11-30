@@ -11,6 +11,7 @@ import com.jaguar.attendancetracker.backend.reminders.ExamReminderPolicy
 import com.jaguar.attendancetracker.backend.reminders.ReminderChoice
 import com.jaguar.attendancetracker.backend.reminders.ReminderEnable
 import com.jaguar.attendancetracker.backend.reminders.ReminderExam
+import com.jaguar.attendancetracker.backend.reminders.ReminderPreset
 import com.jaguar.attendancetracker.backend.reminders.ReminderTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -119,6 +120,13 @@ internal class ExamsViewModel @Inject constructor(
     fun changeReminderClock(value: LocalTime) {
         val editor = reminderState.value.editor ?: return
         if (!editor.working) setReminderEditor(editor.change(editor.date, value, Instant.now()).copy(id = UUID.randomUUID()))
+    }
+
+    fun changeReminderPreset(preset: ReminderPreset) {
+        val editor = reminderState.value.editor ?: return
+        if (!editor.working && permissionAttempt == null) {
+            setReminderEditor(editor.choosePreset(preset, Instant.now()).copy(id = UUID.randomUUID()))
+        }
     }
 
     fun closeReminder() {

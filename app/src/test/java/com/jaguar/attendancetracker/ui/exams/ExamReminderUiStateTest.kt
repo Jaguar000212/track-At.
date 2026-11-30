@@ -4,6 +4,8 @@ import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.reminders.ExamReminderPolicy
 import com.jaguar.attendancetracker.backend.reminders.ReminderChoice
 import com.jaguar.attendancetracker.backend.reminders.ReminderExam
+import com.jaguar.attendancetracker.backend.reminders.ReminderPreset
+import com.jaguar.attendancetracker.backend.reminders.ReminderTimeIssue
 import com.jaguar.attendancetracker.backend.reminders.ReminderStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +46,24 @@ class ExamReminderUiStateTest {
         assertFalse(attempt.matches(editor.copy(id = UUID(0, 3))))
         assertFalse(attempt.matches(editor.change(editor.date, LocalTime.of(19, 0), now)))
         assertFalse(attempt.matches(editor.copy(exam = exam.copy(date = exam.date?.plusDays(1)))))
+    }
+
+    @Test fun morningAndDayBeforePresetsUseFixedLocalTimeAndRequireFutureReview() {
+        val now = Instant.parse("2026-11-21T00:00:00Z")
+        val editor = ReminderEditorState(UUID(0, 2), exam, zone, null, null,
+            ExamReminderPolicy.suggest(exam, zone, now), replacing = false)
+        val morning = editor.choosePreset(ReminderPreset.MORNING_OF, now)
+        assertEquals(exam.date, morning.date)
+        assertEquals(LocalTime.of(8, 0), morning.clock)
+        assertEquals(Instant.parse("2026-11-21T02:30:00Z"), morning.confirmedTime()?.scheduled)
+        val tooLate = morning.choosePreset(ReminderPreset.DAY_BEFORE, now)
+        assertEquals(exam.date?.minusDays(1), tooLate.date)
+        assertEquals(LocalTime.of(18, 0), tooLate.clock)
+        assertNull(tooLate.confirmedTime())
+        assertEquals(ReminderChoice.NeedsChoice(ReminderTimeIssue.PAST), tooLate.choice)
+        val undated = morning.copy(exam = exam.copy(date = null)).choosePreset(ReminderPreset.MORNING_OF, now)
+        assertNull(undated.confirmedTime())
+        assertEquals(ReminderChoice.NeedsChoice(ReminderTimeIssue.NO_EXAM_DATE), undated.choice)
     }
 
     @Test fun staleScheduledBadgeCannotAttachToChangedExamDate() {

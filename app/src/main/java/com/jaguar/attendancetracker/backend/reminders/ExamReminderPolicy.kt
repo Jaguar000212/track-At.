@@ -20,6 +20,11 @@ internal data class ReminderTime(
     val expiresAt: Instant,
 )
 
+internal enum class ReminderPreset(val dayOffset: Long, val time: LocalTime) {
+    DAY_BEFORE(-1L, LocalTime.of(18, 0)),
+    MORNING_OF(0L, LocalTime.of(8, 0)),
+}
+
 internal enum class ReminderTimeIssue { NO_EXAM_DATE, PAST, AFTER_EXAM_DATE, GAP, INVALID_DATE }
 internal sealed interface ReminderChoice {
     data class Available(val time: ReminderTime) : ReminderChoice
@@ -37,16 +42,22 @@ internal data class ReminderConsent(
 internal enum class ReminderDelivery { NO_CONSENT, STALE, TOO_EARLY, EXPIRED, ELIGIBLE }
 
 internal object ExamReminderPolicy {
-    private val defaultTime = LocalTime.of(18, 0)
     private val maxLateness = Duration.ofHours(2)
 
-    fun suggest(exam: ReminderExam, zone: ZoneId, now: Instant): ReminderChoice {
-        val date = exam.date ?: return ReminderChoice.NeedsChoice(ReminderTimeIssue.NO_EXAM_DATE)
-        return try {
-            choose(exam, date.minusDays(1).atTime(defaultTime), zone, now)
-        } catch (_: DateTimeException) {
-            ReminderChoice.NeedsChoice(ReminderTimeIssue.INVALID_DATE)
-        }
+    fun suggest(exam: ReminderExam, zone: ZoneId, now: Instant): ReminderChoice =
+        preset(exam, ReminderPreset.DAY_BEFORE, zone, now)
+
+    fun presetLocalDateTime(exam: ReminderExam, preset: ReminderPreset): LocalDateTime? = try {
+        exam.date?.plusDays(preset.dayOffset)?.atTime(preset.time)
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    fun preset(exam: ReminderExam, preset: ReminderPreset, zone: ZoneId, now: Instant): ReminderChoice {
+        if (exam.date == null) return ReminderChoice.NeedsChoice(ReminderTimeIssue.NO_EXAM_DATE)
+        val local = presetLocalDateTime(exam, preset)
+            ?: return ReminderChoice.NeedsChoice(ReminderTimeIssue.INVALID_DATE)
+        return choose(exam, local, zone, now)
     }
 
     fun choose(exam: ReminderExam, local: LocalDateTime, zone: ZoneId, now: Instant): ReminderChoice {

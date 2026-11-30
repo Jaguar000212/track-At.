@@ -89,7 +89,7 @@
     <string name="exams_edit">Edit exam</string>
     <string name="exams_edit_named">Edit exam: %1$s</string>
     <string name="exams_exam_title">Exam title</string>
-    <string name="exams_scheduled">Scheduled</string>
+    <string name="exams_scheduled">Today and upcoming</string>
     <string name="exams_undated">Undated</string>
     <string name="exams_date_tbd">Date TBD</string>
     <string name="exams_choose_date">Choose date</string>

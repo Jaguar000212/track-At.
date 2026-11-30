@@ -30,6 +30,9 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 class ExamsScreenTest {
     @get:Rule val compose = createComposeRule()
@@ -89,14 +92,15 @@ class ExamsScreenTest {
         val undated = Exam(title = "Undated fixture")
         val zone = ZoneId.of("Asia/Kolkata")
         val item = ReminderExam(dated.id, dated.date)
-        val time = (ExamReminderPolicy.suggest(item, zone, Instant.parse("2026-11-19T00:00:00Z"))
-            as ReminderChoice.Available).time
+        val reviewNow = Instant.parse("2026-11-19T00:00:00Z")
+        val time = (ExamReminderPolicy.suggest(item, zone, reviewNow) as ReminderChoice.Available).time
         val editor = mutableStateOf<ReminderEditorState?>(null)
         var explicitClicks = 0
         compose.setContent {
             MaterialTheme {
                 ExamsContent(ExamsState.Ready(listOf(dated, undated), emptyList()), null,
                     edit = {}, change = {}, cancel = {}, save = {},
+                    today = LocalDate.of(2026, 11, 19),
                     openReminder = {
                         editor.value = ReminderEditorState(UUID(0, 2), item, zone, time.local.toLocalDate(),
                             time.local.toLocalTime(), ReminderChoice.Available(time), replacing = false)
@@ -109,6 +113,7 @@ class ExamsScreenTest {
                             editor.value = it.copy(notice = ReminderFeedback.PERMISSION_DENIED)
                         },
                         settings = {},
+                        choosePreset = { preset -> editor.value = it.choosePreset(preset, reviewNow) },
                     )
                 }
             }
@@ -118,7 +123,13 @@ class ExamsScreenTest {
         compose.onNodeWithTag("exam-list").performScrollToNode(hasContentDescription(named))
         compose.onNodeWithContentDescription(named).performClick()
         compose.onNodeWithText(resources.getString(R.string.exam_reminder_zone, zone.id)).assertIsDisplayed()
-        compose.runOnIdle { assertEquals(0, explicitClicks) }
+        val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        val morning = resources.getString(R.string.exam_reminder_morning_of, LocalTime.of(8, 0).format(timeFormat))
+        compose.onNodeWithText(morning).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(Instant.parse("2026-11-21T02:30:00Z"), editor.value?.confirmedTime()?.scheduled)
+            assertEquals(0, explicitClicks)
+        }
         compose.onNodeWithText(resources.getString(R.string.exam_reminder_enable)).performClick()
         compose.onNodeWithText(resources.getString(R.string.exam_reminder_permission_denied)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.exam_reminder_scheduled)).assertDoesNotExist()

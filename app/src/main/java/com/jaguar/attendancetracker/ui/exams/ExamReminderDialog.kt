@@ -3,12 +3,15 @@ package com.jaguar.attendancetracker.ui.exams
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -24,7 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.backend.reminders.ExamReminderPolicy
 import com.jaguar.attendancetracker.backend.reminders.ReminderChoice
+import com.jaguar.attendancetracker.backend.reminders.ReminderPreset
 import com.jaguar.attendancetracker.backend.reminders.ReminderTimeIssue
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
@@ -35,7 +40,7 @@ import java.time.format.FormatStyle
 
 private enum class ReminderPicker { DATE, TIME }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ExamReminderDialog(
     editor: ReminderEditorState,
@@ -46,6 +51,7 @@ internal fun ExamReminderDialog(
     disable: () -> Unit,
     enable: () -> Unit,
     settings: () -> Unit,
+    choosePreset: ((ReminderPreset) -> Unit)? = null,
 ) {
     var picking by remember(editor.id) { mutableStateOf<ReminderPicker?>(null) }
     val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
@@ -98,6 +104,25 @@ internal fun ExamReminderDialog(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.exam_reminder_approximate))
                     Text(stringResource(R.string.exam_reminder_zone, editor.zone.id))
+                    if (choosePreset != null) {
+                        Text(stringResource(R.string.exam_reminder_preset_explanation))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReminderPreset.entries.forEach { preset ->
+                                val proposed = ExamReminderPolicy.presetLocalDateTime(editor.exam, preset)
+                                val label = when (preset) {
+                                    ReminderPreset.DAY_BEFORE -> R.string.exam_reminder_day_before
+                                    ReminderPreset.MORNING_OF -> R.string.exam_reminder_morning_of
+                                }
+                                FilterChip(
+                                    selected = proposed != null && proposed.toLocalDate() == editor.date &&
+                                        proposed.toLocalTime() == editor.clock,
+                                    enabled = editable && proposed != null,
+                                    onClick = { choosePreset(preset) },
+                                    label = { Text(stringResource(label, preset.time.format(timeFormat))) },
+                                )
+                            }
+                        }
+                    }
                     if (action != null) {
                         val offset = action.offset.id.let { if (it == "Z") "+00:00" else it }
                         Text(stringResource(R.string.exam_reminder_review_time,

@@ -4,6 +4,7 @@ import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.reminders.ExamReminderPolicy
 import com.jaguar.attendancetracker.backend.reminders.ReminderChoice
 import com.jaguar.attendancetracker.backend.reminders.ReminderExam
+import com.jaguar.attendancetracker.backend.reminders.ReminderPreset
 import com.jaguar.attendancetracker.backend.reminders.ReminderStatus
 import com.jaguar.attendancetracker.backend.reminders.ReminderTime
 import java.time.Instant
@@ -32,6 +33,12 @@ internal data class ReminderEditorState(
             ExamReminderPolicy.choose(exam, LocalDateTime.of(date, clock), zone, now)
         } else choice
         return copy(date = date, clock = clock, choice = reviewed, notice = null)
+    }
+
+    fun choosePreset(preset: ReminderPreset, now: Instant): ReminderEditorState {
+        val local = ExamReminderPolicy.presetLocalDateTime(exam, preset)
+        val reviewed = ExamReminderPolicy.preset(exam, preset, zone, now)
+        return copy(date = local?.toLocalDate(), clock = local?.toLocalTime(), choice = reviewed, notice = null)
     }
 
     fun confirmedTime(): ReminderTime? = (choice as? ReminderChoice.Available)?.time
