@@ -177,8 +177,8 @@
     <string name="terms_archive_detail">This stops new attendance for this semester on any date. Saved attendance and timetable are kept. You can unarchive it later.</string>
     <string name="terms_unarchive_detail">This moves the semester to Active and makes it eligible for new attendance again. Saved attendance and timetable stay unchanged.</string>
     <string name="extra_unavailable_title">Class not added</string>
-    <string name="extra_unavailable_message">This subject is no longer eligible for extra classes. Choose an ongoing subject from an active semester.</string>
-    <string name="extra_no_eligible_subjects">Extra classes require an ongoing subject in an active semester.</string>
+    <string name="extra_unavailable_message">This subject is no longer eligible for extra classes. Choose a subject from an active semester.</string>
+    <string name="extra_no_eligible_subjects">Extra classes require a subject in an active semester.</string>
     <string name="timetable_archived_session">Archived semester</string>
     <string name="timetable_move_up">Move up in group</string>
     <string name="timetable_move_down">Move down in group</string>
@@ -301,4 +301,14 @@
     <string name="rollover_no_timetable_copy">No timetable slots will be copied.</string>
     <string name="rollover_invalid_slot_dates">A selected slot has no first day within the new dates. Change the dates or uncheck that slot.</string>
     <string name="rollover_timetable_full">There is no room at the end of a weekday’s timetable. No semester was created. Edit your selections and try again.</string>
+    <string name="subject_scheduling_paused">Automatic scheduling paused</string>
+    <string name="subject_scheduling_pause">Pause scheduling</string>
+    <string name="subject_scheduling_resume">Resume scheduling</string>
+    <string name="subject_scheduling_pause_named">Pause scheduling for %1$s</string>
+    <string name="subject_scheduling_resume_named">Resume scheduling for %1$s</string>
+    <string name="subject_scheduling_pause_title">Pause scheduling for %1$s?</string>
+    <string name="subject_scheduling_resume_title">Resume scheduling for %1$s?</string>
+    <string name="subject_scheduling_pause_detail">New timetable classes won’t be created while paused. Your timetable and all existing attendance, including unmarked classes, are kept. You can still log a class manually.</string>
+    <string name="subject_scheduling_resume_detail">Saved timetable slots will be used again when viewing eligible dates, including past dates. If no slots are saved, add one to the timetable. Existing attendance won’t be changed.</string>
+    <string name="subject_scheduling_failed">Couldn’t change scheduling. Check that this subject is in an active semester and try again.</string>
 </resources>

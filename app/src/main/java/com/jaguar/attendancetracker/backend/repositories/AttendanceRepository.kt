@@ -19,20 +19,13 @@ class AttendanceRepository @Inject constructor(
 
     fun getAttendanceWithSubjects(date: LocalDate) = attendanceRecordDao.getWithSubjects(date)
 
-    suspend fun deleteAttendanceBySubject(subjectId: UUID) {
-        attendanceRecordDao.deleteBySubject(subjectId)
-    }
-
     suspend fun addAttendance(record: AttendanceRecord): Boolean =
         attendanceRecordDao.insertOperational(record)
 
     private suspend fun updateSubjectStats(subjectId: UUID) {
         val total = attendanceRecordDao.countTotalClasses(subjectId)
         val attended = attendanceRecordDao.countAttendedClasses(subjectId)
-        val subject = subjectDao.getOne(subjectId).copy(
-            totalClasses = total, attendedClasses = attended
-        )
-        subjectDao.update(subject)
+        subjectDao.updateAttendanceCounts(subjectId, total, attended)
     }
 
     suspend fun markPresent(recordWithSubject: AttendanceWithSubject) {

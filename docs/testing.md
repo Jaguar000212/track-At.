@@ -625,3 +625,27 @@ no saved marks. The API 29 test checks unchecked/default rollover, selected
 subsets, reserved archived values, stale order rejection and late rollback.
 Hands-on checks include selecting then deselecting a subject, distinguishing
 duplicate weekdays, and verifying the date in preview.
+
+## UI audit follow-up: true Pause scheduling
+
+Pause affects new automatic timetable occurrences only. It retains recurring slots, the subject’s
+color, totals and every saved attendance record. Paused subjects in active semesters can still
+receive manual Extra Classes and timetable edits. Archived subjects remain ineligible for new records.
+Resume re-enables normal per-date generation from the saved timetable, including when visiting
+eligible past dates. It does not proactively backfill dates or recover slots deleted by older builds.
+A previously ended subject retains its existing state and color; if its slots were removed previously,
+add a new slot before expecting automatic attendance.
+
+1. Seed one subject with a non-default color, one weekly slot, a marked class, an unmarked regular
+   class and an unmarked Extra Class. Add another ongoing subject with a slot on the same day.
+2. Cancel the Pause confirmation. Verify no changes. Confirm Pause, then verify the paused label,
+   retained timetable slot, and all saved records and totals. Navigate to an unseen matching date:
+   only the other course generates a class. Add a class manually for the paused subject.
+3. Confirm Resume. Return to the matching date twice: exactly one regular occurrence is added
+   and the manual entry remains. Verify retained color and records. In an isolated fixture, test an
+   older ended subject without any saved slots; Resume must not invent a timetable.
+4. With TalkBack, check that Pause and Resume name the subject. A rejected or failed write should
+   show an error without changing the status shown from the database.
+
+The existing selective API 29 job includes a Room regression for retention, stale-write guards
+and reactivation, plus a Compose confirmation regression. No new CI workflow or release is needed.

@@ -81,9 +81,6 @@ interface SessionRecordDao {
     @Delete
     suspend fun delete(record: SessionRecord)
 
-    @Query("DELETE FROM SessionRecords where subjectId = :subjectId")
-    suspend fun deleteBySubject(subjectId: UUID)
-
     @Query("SELECT * FROM SessionRecords")
     fun getAll(): Flow<List<SessionRecord>>
 
@@ -98,14 +95,14 @@ interface SessionRecordDao {
 
     @Query("""
         SELECT r.* FROM SessionRecords r JOIN Subjects s ON s.id = r.subjectId
-        JOIN Semesters t ON t.id = s.semesterId WHERE r.dayOfWeek = :day AND t.isArchived = 0
+        JOIN Semesters t ON t.id = s.semesterId WHERE r.dayOfWeek = :day AND t.isArchived = 0 AND s.isEnded = 0
     """)
     suspend fun getOperationalByDay(day: Int): List<SessionRecord>
 
     @Transaction
     @Query("""
         SELECT r.* FROM SessionRecords r JOIN Subjects s ON s.id = r.subjectId
-        JOIN Semesters t ON t.id = s.semesterId WHERE t.isArchived = 0 ORDER BY r.dayOfWeek, r.orderNo
+        JOIN Semesters t ON t.id = s.semesterId WHERE t.isArchived = 0 AND s.isEnded = 0 ORDER BY r.dayOfWeek, r.orderNo
     """)
     fun getOperationalWithSubjects(): Flow<List<SessionsWithSubject>>
 

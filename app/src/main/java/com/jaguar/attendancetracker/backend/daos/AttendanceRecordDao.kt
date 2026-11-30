@@ -35,7 +35,7 @@ interface AttendanceRecordDao {
     @Transaction
     suspend fun insertOperational(record: AttendanceRecord): Boolean {
         val extra = record.classType == ClassType.EXTRA
-        if (!isOperationalSubjectEligible(record.subjectId, requireOngoing = extra)) return false
+        if (!isOperationalSubjectEligible(record.subjectId, requireOngoing = !extra)) return false
         val session = record.sessionId
         if (!extra && session != null && hasMaterializedSession(record.date, session)) return false
         insert(record)
@@ -47,9 +47,6 @@ interface AttendanceRecordDao {
 
     @Delete
     suspend fun delete(record: AttendanceRecord)
-
-    @Query("DELETE FROM AttendanceRecords WHERE subjectId = :subjectId AND status IS NULL")
-    suspend fun deleteBySubject(subjectId: UUID)
 
     @Query("SELECT * FROM AttendanceRecords")
     fun getAll(): Flow<List<AttendanceRecord>>

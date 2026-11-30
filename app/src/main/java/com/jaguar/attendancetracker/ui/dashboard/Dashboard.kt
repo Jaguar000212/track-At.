@@ -211,6 +211,8 @@ private fun ActiveDashboard(
     var showAddSubjectDialog by remember { mutableStateOf(false) }
     var showAddSemesterDialog by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val schedulingChanges by viewModel.schedulingChanges.collectAsStateWithLifecycle()
+    val schedulingFailures by viewModel.schedulingFailures.collectAsStateWithLifecycle()
     // Keep expansion choices outside Loading/Success so a new query does not clear them.
     var expanded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -332,7 +334,9 @@ private fun ActiveDashboard(
                                                 }
                                             },
                                             onEdit = { viewModel.editSubject(it) },
-                                            onCancelSchedule = { viewModel.cancelScheduling(it) },
+                                            schedulingUpdating = subject.id in schedulingChanges,
+                                            schedulingFailed = subject.id in schedulingFailures,
+                                            onSetSchedulingPaused = { viewModel.setSchedulingPaused(subject.id, it) },
                                             onDelete = { viewModel.deleteSubject(it) })
                                     }
                                 }
