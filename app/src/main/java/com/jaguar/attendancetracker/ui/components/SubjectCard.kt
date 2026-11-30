@@ -1,6 +1,5 @@
 package com.jaguar.attendancetracker.ui.components
 
-import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -20,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +27,7 @@ import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -40,14 +41,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jaguar.attendancetracker.R
@@ -67,13 +68,13 @@ fun SubjectCard(
     availableSemesters: List<Semester> = emptyList(),
     onClick: (subject: Subject) -> Unit,
     onEdit: (subject: Subject) -> Unit,
-    onCancelSchedule: (subject: Subject) -> Unit,
+    schedulingUpdating: Boolean,
+    schedulingFailed: Boolean,
+    onSetSchedulingPaused: (Boolean) -> Unit,
     onDelete: (subject: Subject) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
     var showDeleteAlert by remember { mutableStateOf(false) }
-    var showCancelAlert by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
 
@@ -85,11 +86,6 @@ fun SubjectCard(
     val deleteTooltipState = rememberTooltipState()
     LaunchedEffect(deleteTooltipState.isVisible) {
         if (deleteTooltipState.isVisible) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-
-    val cancelTooltipState = rememberTooltipState()
-    LaunchedEffect(cancelTooltipState.isVisible) {
-        if (cancelTooltipState.isVisible) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
     val required = subject.requiredToMakeUp()
@@ -129,6 +125,15 @@ fun SubjectCard(
                     style = AppTypography.titleLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (subject.isEnded) {
+                    Text(stringResource(R.string.subject_scheduling_paused), style = AppTypography.labelMedium)
+                }
+                if (schedulingFailed) {
+                    Text(
+                        stringResource(R.string.subject_scheduling_failed),
+                        color = MaterialTheme.colorScheme.error, style = AppTypography.labelMedium,
+                    )
+                }
                 Text(
                     when {
                         required < 0 -> "Below minimum, ${required.absoluteValue} needed."
@@ -218,43 +223,9 @@ fun SubjectCard(
                             )
                         }
                     }
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = {
-                            PlainTooltip { Text("End scheduling of this subject.") }
-                        },
-                        state = cancelTooltipState
-                    ) {
-                        ElevatedButton(
-                            {
-                                if (!subject.isEnded) {
-                                    showCancelAlert = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        "Subject will be scheduled in future.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                    onCancelSchedule(
-                                        subject.copy(
-                                            isEnded = false, color = "PINK"
-                                        )
-                                    )
-                                }
-                            },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.pause),
-                                "",
-                                tint = Color(StatusColor.WARNING.color(isDark)),
-                                modifier = Modifier.padding(8.dp)
-                            )
-                        }
-                    }
+                    SubjectSchedulingAction(
+                        subject.name, subject.isEnded, schedulingUpdating, onSetSchedulingPaused,
+                    )
                 }
 
             }
@@ -318,7 +289,7 @@ fun SubjectCard(
         confirmButton = {
             TextButton({
                 onDelete(subject)
-                showCancelAlert = false
+                showDeleteAlert = false
             }) {
                 Text(
                     "Yes",
@@ -340,41 +311,6 @@ fun SubjectCard(
             )
         })
 
-    if (showCancelAlert) AlertDialog(
-        onDismissRequest = { showCancelAlert = false },
-        dismissButton = {
-            TextButton({ showCancelAlert = false }) {
-                Text(
-                    "No",
-                    style = AppTypography.labelMedium,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton({
-                onCancelSchedule(subject.copy(isEnded = true, color = "GRAY"))
-                showCancelAlert = false
-            }) {
-                Text(
-                    "Yes",
-                    style = AppTypography.labelMedium,
-                )
-            }
-        },
-        modifier = Modifier,
-        title = {
-            Text(
-                "Stop future scheduling",
-                style = AppTypography.titleMedium,
-            )
-        },
-        text = {
-            Text(
-                "Are you sure want to stop scheduling this subject? This will delete all related schedules, but won't affect your attendance data.",
-                style = AppTypography.bodyMedium,
-            )
-        })
-
     if (showEditDialog) {
         EditSubjectBottomSheet(
             subject = subject,
@@ -386,4 +322,50 @@ fun SubjectCard(
             availableSemesters = availableSemesters
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SubjectSchedulingAction(
+    name: String,
+    paused: Boolean,
+    updating: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    var confirm by rememberSaveable(paused) { mutableStateOf(false) }
+    val action = if (paused) R.string.subject_scheduling_resume else R.string.subject_scheduling_pause
+    val iconDescription = stringResource(
+        if (paused) R.string.subject_scheduling_resume_named else R.string.subject_scheduling_pause_named,
+        name,
+    )
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(stringResource(action)) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = { confirm = true }, enabled = !updating, modifier = Modifier.size(48.dp)) {
+            if (paused) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = iconDescription)
+            } else {
+                Icon(androidx.compose.ui.res.painterResource(R.drawable.pause), contentDescription = iconDescription)
+            }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(
+            if (paused) R.string.subject_scheduling_resume_title else R.string.subject_scheduling_pause_title, name,
+        )) },
+        text = { Text(stringResource(
+            if (paused) R.string.subject_scheduling_resume_detail else R.string.subject_scheduling_pause_detail,
+        )) },
+        confirmButton = {
+            TextButton(enabled = !updating, onClick = { confirm = false; onChange(!paused) }) {
+                Text(stringResource(action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }

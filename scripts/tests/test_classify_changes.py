@@ -51,6 +51,12 @@ class ClassifierTest(unittest.TestCase):
                      "ui/board/BoardScreen.kt", "ui/board/BoardViewModel.kt", "backend/daos/ExamDao.kt", "ui/exams/ExamsScreen.kt", "ui/today/Today.kt", "ui/leave/LeaveScreen.kt", "ui/leave/LeaveScenario.kt", "ui/leave/LeaveViewModel.kt", "ui/components/PickerCalendarDate.kt", "ui/dayView/DayView.kt", "ui/insights/InsightsScreen.kt", "backend/daos/AttendanceRecordDao.kt", "backend/daos/CampusBriefDao.kt", "ui/widget/CampusBriefWidget.kt", "MainActivity.kt"):
             self.assertTrue(module.migration_changes([prefix + path]))
 
+    def test_pause_scheduling_keeps_targeted_room_coverage(self):
+        prefix = "app/src/main/java/com/jaguar/attendancetracker/"
+        for path in ("backend/repositories/ScheduleRepository.kt", "backend/repositories/AttendanceRepository.kt",
+                     "ui/dashboard/DashboardViewModel.kt", "ui/components/SubjectCard.kt", "ui/dayView/DayViewModel.kt"):
+            self.assertTrue(module.migration_changes([prefix + path]), path)
+
     def test_rename_reports_both_paths(self):
         import os
         old = os.getcwd()

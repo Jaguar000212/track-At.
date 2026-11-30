@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
@@ -27,6 +28,7 @@ import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.PlannerRestoreRepository
 import com.jaguar.attendancetracker.backend.repositories.PlannerRestoreResult
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
+import com.jaguar.attendancetracker.ui.components.SubjectSchedulingAction
 import com.jaguar.attendancetracker.ui.dayView.ensureOperationalAttendanceForDate
 import com.jaguar.attendancetracker.ui.today.todaySnapshot
 import java.time.LocalDate
@@ -191,6 +193,93 @@ class ArchivedTermsTest {
         compose.onNodeWithText(context.getString(R.string.terms_confirm_archive)).performClick()
         compose.onNodeWithText(unarchive).performClick()
         compose.onNodeWithText(context.getString(R.string.terms_confirm_unarchive)).performClick()
+        compose.runOnIdle { assertEquals(listOf(true, false), changes) }
+    }
+
+    @Test fun pausePreservesDataAndGuardsStaleAutomaticInsert() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val day = LocalDate.of(2025, 8, 1)
+            val next = day.plusWeeks(1)
+            val term = Semester(name = "Term", startDate = day, endDate = null)
+            val subject = Subject(name = "Chemistry", semesterId = term.id, startDate = day,
+                isEnded = false, color = "BLUE", professor = null, roomNo = null, notes = "Keep me",
+                totalClasses = 1, attendedClasses = 1)
+            val other = subject.copy(id = java.util.UUID.randomUUID(), name = "Physics", totalClasses = 0, attendedClasses = 0)
+            val slot = SessionRecord(subjectId = subject.id, startDate = day, dayOfWeek = day.dayOfWeek.value)
+            val otherSlot = slot.copy(id = java.util.UUID.randomUUID(), subjectId = other.id)
+            val old = AttendanceRecord(subjectId = subject.id, sessionId = slot.id, date = day,
+                status = null, classType = ClassType.REGULAR)
+            val marked = old.copy(id = java.util.UUID.randomUUID(), date = next, status = AttendanceStatus.PRESENT)
+            val extra = old.copy(id = java.util.UUID.randomUUID(), sessionId = null, date = next, classType = ClassType.EXTRA)
+            val records = setOf(old, marked, extra)
+            db.plannerRestoreDao().apply {
+                insertSemesters(listOf(term))
+                insertSubjects(listOf(subject, other))
+                insertSchedule(listOf(slot, otherSlot))
+                insertAttendance(records.toList())
+            }
+            val schedule = ScheduleRepository(db.sessionRecordDao(), db.subjectDao(), db.semesterDao())
+            val attendance = AttendanceRepository(db.attendanceRecordDao(), db.subjectDao())
+            val later = next.plusWeeks(1)
+            val stale = old.copy(id = java.util.UUID.randomUUID(), date = later)
+            assertTrue(schedule.setSchedulingPaused(subject.id, true))
+            assertEquals(subject.copy(isEnded = true), db.subjectDao().getOne(subject.id))
+            assertEquals(records, attendance.getAttendanceBySubject(subject.id).toSet())
+            assertEquals(listOf(slot), db.sessionRecordDao().getBySubject(subject.id))
+            assertEquals(listOf(otherSlot), schedule.getOperationalSessionsWithSubjects().first().map { it.session })
+            assertFalse(attendance.addAttendance(stale))
+            ensureOperationalAttendanceForDate(later, attendance, schedule)
+            assertEquals(listOf(otherSlot.id), attendance.getAttendanceByDate(later).map { it.sessionId })
+            assertTrue(schedule.getExtraClassSubjects().first().any { it.id == subject.id })
+            assertTrue(schedule.getSchedulableSubjects().first().any { it.id == subject.id })
+            val manual = extra.copy(id = java.util.UUID.randomUUID(), date = later)
+            assertTrue(attendance.addAttendance(manual))
+            // Stale edit snapshots and explicit marking cannot reset the pause or overwrite totals.
+            attendance.markAbsent(AttendanceWithSubject(old, subject))
+            schedule.editSubject(subject.copy(name = "Renamed"))
+            val paused = subject.copy(isEnded = true, name = "Renamed", totalClasses = 2)
+            assertEquals(paused, db.subjectDao().getOne(subject.id))
+            val preserved = (records - old) + old.copy(status = AttendanceStatus.ABSENT) + manual
+            assertEquals(preserved, attendance.getAttendanceBySubject(subject.id).toSet())
+            assertTrue(schedule.setSchedulingPaused(subject.id, false))
+            assertEquals(paused.copy(isEnded = false), db.subjectDao().getOne(subject.id))
+            assertEquals(preserved, attendance.getAttendanceBySubject(subject.id).toSet())
+            repeat(2) { ensureOperationalAttendanceForDate(later, attendance, schedule) }
+            assertEquals(1, attendance.getAttendanceByDate(later).count { it.sessionId == slot.id })
+            assertEquals(listOf(slot), db.sessionRecordDao().getBySubject(subject.id))
+            schedule.setSemesterArchived(term.id, true)
+            assertFalse(schedule.setSchedulingPaused(subject.id, true))
+            assertFalse(attendance.addAttendance(manual.copy(id = java.util.UUID.randomUUID())))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun schedulingActionsRequireConfirmationAndReflectCommittedState() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "Chemistry"
+        val changes = mutableListOf<Boolean>()
+        val pause = context.getString(R.string.subject_scheduling_pause_named, name)
+        val resume = context.getString(R.string.subject_scheduling_resume_named, name)
+        compose.setContent {
+            var paused by rememberSaveable { mutableStateOf(false) }
+            SubjectSchedulingAction(name, paused, updating = false, onChange = {
+                changes += it
+                paused = it
+            })
+        }
+        compose.onNodeWithContentDescription(pause).performClick()
+        compose.onNodeWithText(context.getString(R.string.subject_scheduling_pause_title, name)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        compose.runOnIdle { assertTrue(changes.isEmpty()) }
+        compose.onNodeWithContentDescription(pause).performClick()
+        compose.onNodeWithText(context.getString(R.string.subject_scheduling_pause)).performClick()
+        compose.onNodeWithContentDescription(resume).performClick()
+        compose.onNodeWithText(context.getString(R.string.subject_scheduling_resume_detail)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.subject_scheduling_resume)).performClick()
+        compose.onNodeWithContentDescription(pause).assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(true, false), changes) }
     }
 }

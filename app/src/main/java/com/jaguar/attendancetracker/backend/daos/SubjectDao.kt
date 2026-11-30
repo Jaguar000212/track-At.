@@ -8,6 +8,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.jaguar.attendancetracker.backend.entities.Subject
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 import java.util.UUID
 
 @Dao
@@ -20,6 +21,25 @@ interface SubjectDao {
 
     @Update
     suspend fun update(subject: Subject)
+
+    @Query("""
+        UPDATE Subjects SET isEnded = :paused
+        WHERE id = :subjectId AND semesterId IN (SELECT id FROM Semesters WHERE isArchived = 0)
+    """)
+    suspend fun setSchedulingPaused(subjectId: UUID, paused: Boolean): Int
+
+    @Query("UPDATE Subjects SET totalClasses = :total, attendedClasses = :attended WHERE id = :subjectId")
+    suspend fun updateAttendanceCounts(subjectId: UUID, total: Int, attended: Int)
+
+    @Query("""
+        UPDATE Subjects SET name = :name, semesterId = :semesterId, startDate = :startDate,
+        color = :color, minAttendance = :target, professor = :professor, roomNo = :roomNo, notes = :notes
+        WHERE id = :subjectId
+    """)
+    suspend fun updateDetails(
+        subjectId: UUID, name: String, semesterId: UUID, startDate: LocalDate,
+        color: String, target: Int, professor: String?, roomNo: String?, notes: String?,
+    )
 
     @Delete
     suspend fun delete(subject: Subject)
@@ -41,11 +61,9 @@ interface SubjectDao {
 
     @Query("""
         SELECT s.* FROM Subjects s JOIN Semesters t ON t.id = s.semesterId
-        WHERE s.isEnded = 0 AND t.isArchived = 0 ORDER BY s.name, s.id
+        WHERE t.isArchived = 0 ORDER BY s.name, s.id
     """)
-    fun getExtraClassSubjects(): Flow<List<Subject>>
+    fun getActiveTermSubjects(): Flow<List<Subject>>
 
-    @Query("SELECT * FROM Subjects WHERE isEnded = 0")
-    fun getSchedulable(): Flow<List<Subject>>
 }
 data class RolloverTemplateRow(val id: UUID, val name: String, val color: String)

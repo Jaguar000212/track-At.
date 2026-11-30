@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.backend.entities.SemesterWithSubjects
 import com.jaguar.attendancetracker.backend.entities.Subject
-import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -23,8 +26,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    private val scheduleRepo: ScheduleRepository,
-    private val attendanceRepo: AttendanceRepository
+    private val scheduleRepo: ScheduleRepository
 ) : ViewModel() {
 
     val uiState = dashboardState(scheduleRepo.getActiveSemesters())
@@ -72,10 +74,27 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun cancelScheduling(subject: Subject) {
+    private val _schedulingChanges = MutableStateFlow<Set<UUID>>(emptySet())
+    val schedulingChanges = _schedulingChanges.asStateFlow()
+    private val _schedulingFailures = MutableStateFlow<Set<UUID>>(emptySet())
+    val schedulingFailures = _schedulingFailures.asStateFlow()
+
+    fun setSchedulingPaused(subjectId: UUID, paused: Boolean) {
+        if (subjectId in _schedulingChanges.value) return
+        _schedulingChanges.update { it + subjectId }
+        _schedulingFailures.update { it - subjectId }
         viewModelScope.launch {
-            attendanceRepo.deleteAttendanceBySubject(subject.id)
-            scheduleRepo.cancelScheduling(subject)
+            try {
+                if (!scheduleRepo.setSchedulingPaused(subjectId, paused)) {
+                    _schedulingFailures.update { it + subjectId }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _schedulingFailures.update { it + subjectId }
+            } finally {
+                _schedulingChanges.update { it - subjectId }
+            }
         }
     }
 

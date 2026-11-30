@@ -25,7 +25,7 @@ class ScheduleRepository @Inject constructor(
     fun getOperationalSessionsWithSubjects(): Flow<List<SessionsWithSubject>> =
         sessionRecordDao.getOperationalWithSubjects()
 
-    fun getExtraClassSubjects(): Flow<List<Subject>> = subjectDao.getExtraClassSubjects()
+    fun getExtraClassSubjects(): Flow<List<Subject>> = subjectDao.getActiveTermSubjects()
 
     fun observeTimetable(): Flow<List<TimetableEntry>> = sessionRecordDao.observeTimetable()
 
@@ -62,12 +62,10 @@ class ScheduleRepository @Inject constructor(
         sessionRecordDao.delete(sessionRecord)
     }
 
-    suspend fun cancelScheduling(subject: Subject) {
-        subjectDao.update(subject)
-        sessionRecordDao.deleteBySubject(subject.id)
-    }
+    suspend fun setSchedulingPaused(subjectId: UUID, paused: Boolean): Boolean =
+        subjectDao.setSchedulingPaused(subjectId, paused) == 1
 
-    fun getSchedulableSubjects(): Flow<List<Subject>> = subjectDao.getSchedulable()
+    fun getSchedulableSubjects(): Flow<List<Subject>> = subjectDao.getActiveTermSubjects()
 
     fun getAllSubjects(): Flow<List<Subject>> = subjectDao.getAll()
     suspend fun getSubject(subjectId: UUID): Subject = subjectDao.getOne(subjectId)
@@ -76,7 +74,10 @@ class ScheduleRepository @Inject constructor(
     }
 
     suspend fun editSubject(subject: Subject) {
-        subjectDao.update(subject)
+        subjectDao.updateDetails(
+            subject.id, subject.name, subject.semesterId, subject.startDate, subject.color,
+            subject.minAttendance, subject.professor, subject.roomNo, subject.notes,
+        )
     }
 
     suspend fun deleteSubject(subject: Subject) {
