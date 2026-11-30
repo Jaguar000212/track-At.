@@ -95,20 +95,38 @@ internal fun InsightsContent(state: InsightsState) {
                                 ?: stringResource(R.string.insights_all_subjects)))
                         }
                     }
+                    val present = weeks.sumOf { it.present }
+                    val marked = present + weeks.sumOf { it.absent }
+                    val excluded = weeks.sumOf { it.excludedRows }
                     val anyRows = weeks.any {
                         it.rate != null || it.unmarked > 0 || it.cancelled > 0 || it.excludedRows > 0
                     }
-                    if (!anyRows) {
-                        item { Text(stringResource(R.string.insights_no_records_scope)) }
-                    } else {
-                        if (weeks.none { it.rate != null }) {
-                            item { Text(stringResource(R.string.insights_no_marked_scope)) }
+                    item {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.large) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.insights_window_summary),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.semantics { heading() })
+                                if (weeks.isNotEmpty()) Text(stringResource(R.string.insights_window,
+                                    weeks.first().firstDate.display(), weeks.last().throughDate.display()))
+                                if (marked > 0) {
+                                    val rate = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
+                                        .format(present.toDouble() / marked)
+                                    Text(stringResource(R.string.insights_window_rate, rate, present, marked))
+                                } else {
+                                    Text(stringResource(if (anyRows) R.string.insights_no_marked_scope else R.string.insights_no_records_scope))
+                                }
+                                Text(stringResource(R.string.insights_denominator))
+                                Text(stringResource(R.string.insights_window_vs_lifetime))
+                                if (excluded > 0) Text(stringResource(R.string.insights_excluded_help))
+                            }
                         }
-                        item { Text(stringResource(R.string.insights_denominator)) }
+                    }
+                    if (anyRows) {
                         items(weeks.asReversed(), key = { it.firstDate.toString() }) { week ->
                             TrendCard(week, runningWeek = week == weeks.last())
                         }
-                        item { Text(stringResource(R.string.insights_excluded_help)) }
                     }
                 }
             }

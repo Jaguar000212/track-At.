@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="leave_actual_heading">Actual attendance</string>
+    <string name="leave_actual_rate">Actual rate: %s</string>
+    <string name="leave_manual_example">If you expect to miss 2 listed classes and 1 unlisted class, enter 3. Do not include classes already marked.</string>
+    <string name="leave_projection_heading">What-if projection</string>
+    <string name="leave_projected_rate">Projected rate: %1$s · %2$d expected misses included</string>
+    <string name="insights_window_summary">Saved attendance in this window</string>
+    <string name="insights_window">%1$s to %2$s, inclusive</string>
+    <string name="insights_window_rate">Window rate: %1$s · %2$d present out of %3$d marked</string>
+    <string name="insights_window_vs_lifetime">This uses saved records in the window, not the lifetime totals shown on subject cards.</string>
+</resources>

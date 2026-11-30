@@ -46,6 +46,7 @@ import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -181,8 +182,12 @@ private fun LeaveSubjectCard(
             Text(facts.subject.name, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() })
             val counts = facts.verifiedCounts
+            Text(stringResource(R.string.leave_actual_heading), style = MaterialTheme.typography.labelLarge)
             Text(if (counts == null) stringResource(R.string.leave_counts_unverified)
                 else stringResource(R.string.leave_counts, counts.attended, counts.total))
+            counts?.takeIf { it.total > 0 }?.let {
+                Text(stringResource(R.string.leave_actual_rate, it.percent()))
+            }
             if (facts.subject.minAttendance in 0..100) {
                 Text(stringResource(R.string.leave_target, facts.subject.minAttendance))
             }
@@ -192,6 +197,7 @@ private fun LeaveSubjectCard(
                 singleLine = true, isError = invalid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 label = { Text(stringResource(R.string.leave_manual_for, facts.subject.name)) },
+                supportingText = { Text(stringResource(R.string.leave_manual_example)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             val result = when {
@@ -208,9 +214,22 @@ private fun LeaveSubjectCard(
                 counts == null -> stringResource(R.string.leave_no_projection)
                 else -> stringResource(R.string.leave_enter_manual)
             }
-            Text(result, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Column(
+                Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.leave_projection_heading), style = MaterialTheme.typography.labelLarge)
+                Text(result)
+                if (estimate is LeaveProjection.Estimate && !invalid) {
+                    Text(stringResource(R.string.leave_projected_rate, estimate.after.percent(), estimate.plannedMisses))
+                }
+            }
         }
     }
 }
 
 private fun LocalDate.displayDate(): String = format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
+
+private fun LeaveCounts.percent(): String =
+    NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }.format(attended.toDouble() / total)

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
@@ -102,6 +103,16 @@ class LeavePlannerTest {
             resources.getString(R.string.leave_meets_target))
         list.performScrollToNode(hasText(projected))
         compose.onNodeWithText(projected).assertIsDisplayed()
+        list.performScrollToNode(hasSetTextAction())
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("2")
+        val actual = resources.getString(R.string.leave_counts, 1L, 1L)
+        val whatIf = resources.getString(R.string.leave_projected, 1L, 3L,
+            resources.getString(R.string.leave_below_target))
+        list.performScrollToNode(hasText(actual))
+        compose.onNodeWithText(actual).assertIsDisplayed()
+        list.performScrollToNode(hasText(whatIf))
+        compose.onNodeWithText(whatIf).assertIsDisplayed()
         val dated = resources.getString(R.string.leave_exams)
         list.performScrollToNode(hasText(dated))
         compose.onNodeWithText(dated).assertIsDisplayed()

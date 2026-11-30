@@ -24,6 +24,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.UUID
 
 class InsightsScreenTest {
@@ -74,7 +76,15 @@ class InsightsScreenTest {
         }
         val r = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val list = compose.onNodeWithTag("insights-list")
-        val rate = r.getString(R.string.insights_rate, NumberFormat.getPercentInstance().format(0.5), 1L, 2L)
+        val percent = NumberFormat.getPercentInstance().format(0.5)
+        val windowRate = r.getString(R.string.insights_window_rate, percent, 1L, 2L)
+        list.performScrollToNode(hasText(windowRate))
+        compose.onNodeWithText(windowRate).assertIsDisplayed()
+        val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        val window = r.getString(R.string.insights_window, attendanceTrendStart(today).format(dateFormat), today.format(dateFormat))
+        list.performScrollToNode(hasText(window))
+        compose.onNodeWithText(window).assertIsDisplayed()
+        val rate = r.getString(R.string.insights_rate, percent, 1L, 2L)
         list.performScrollToNode(hasText(rate))
         compose.onNodeWithText(rate).assertIsDisplayed()
 
@@ -87,6 +97,7 @@ class InsightsScreenTest {
         list.performScrollToNode(hasText(empty))
         compose.onNodeWithText(empty).assertIsDisplayed()
         compose.onNodeWithText(rate).assertDoesNotExist()
+        compose.onNodeWithText(windowRate).assertDoesNotExist()
         val other = r.getString(R.string.insights_other_counts, 0L, 1L)
         list.performScrollToNode(hasText(other))
         compose.onNodeWithText(other).assertIsDisplayed()
