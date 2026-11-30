@@ -3,12 +3,7 @@ package com.jaguar.attendancetracker.ui.scheduleView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +18,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,10 +32,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Add
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -59,6 +58,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -72,6 +72,8 @@ import com.jaguar.attendancetracker.ui.theme.AppTypography
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun DayHeader(
@@ -81,14 +83,17 @@ fun DayHeader(
         targetValue = if (expanded) 180f else 0f, label = "ArrowRotation"
     )
 
+    val state = stringResource(if (expanded) R.string.timetable_expanded else R.string.timetable_collapsed)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onToggle() }
+            .semantics { stateDescription = state }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = DayOfWeek.of(day).name,
+            text = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale.getDefault()),
             style = AppTypography.titleSmall,
             modifier = Modifier.weight(1f)
         )
@@ -101,7 +106,7 @@ fun DayHeader(
     }
 }
 
-@OptIn(ExperimentalAnimationApi::class)
+@OptIn(ExperimentalAnimationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleView(
     viewModel: ScheduleViewModel = hiltViewModel()
@@ -142,12 +147,12 @@ fun ScheduleView(
 
                 is ScheduleState.Error -> {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        androidx.compose.foundation.layout.Column(
+                        Column(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "Something went wrong :(",
+                                stringResource(R.string.timetable_load_failed),
                                 style = AppTypography.bodyMedium,
                             )
                             Text(
@@ -176,21 +181,11 @@ fun ScheduleView(
                         return true
                     }
 
-                    val shakeRotation = if (isEditMode) {
-                        val infiniteTransition =
-                            rememberInfiniteTransition(label = "shake_transition")
-                        infiniteTransition.animateFloat(
-                            initialValue = -2f,
-                            targetValue = 2f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(150, easing = LinearEasing),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "shake_animation"
-                        ).value
-                    } else {
-                        0f
+                    fun stopReordering() {
+                        draft = null
+                        baseline = null
                     }
+                    BackHandler(enabled = isEditMode) { stopReordering() }
 
                     val reorderableLazyColumnState =
                         rememberReorderableLazyListState(listState) { from, to ->
@@ -207,80 +202,112 @@ fun ScheduleView(
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (entries.isEmpty()) {
                             Text(
-                                "No sessions yet.",
+                                stringResource(R.string.timetable_empty),
                                 style = AppTypography.bodyMedium,
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         } else {
-                            LazyColumn(
-                                state = listState,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                entriesByDay.toSortedMap().forEach { (day, dayEntries) ->
-                                    item(key = "header_$day") {
-                                        DayHeader(
-                                            day = day,
-                                            expanded = expandedDays[day] != false,
-                                            onToggle = {
-                                                expandedDays[day] = !(expandedDays[day] ?: true)
-                                            })
+                            Column(Modifier.fillMaxSize()) {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    if (isEditMode) {
+                                        Text(stringResource(R.string.timetable_reorder_help))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(onClick = { stopReordering() }) {
+                                                Text(stringResource(R.string.timetable_discard_order))
+                                            }
+                                            Button(
+                                                enabled = baseline != draft,
+                                                onClick = {
+                                                    val before = baseline
+                                                    val after = draft
+                                                    if (before != null && after != null) viewModel.updateSessionOrder(before, after)
+                                                    stopReordering()
+                                                },
+                                            ) { Text(stringResource(R.string.timetable_save_order)) }
+                                        }
+                                    } else {
+                                        TextButton(
+                                            onClick = { baseline = entries; draft = entries },
+                                            enabled = entries.groupingBy { it.order.group }.eachCount().values.any { it > 1 },
+                                        ) { Text(stringResource(R.string.timetable_reorder_action)) }
                                     }
+                                }
+                                LazyColumn(
+                                    state = listState,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                ) {
+                                    entriesByDay.toSortedMap().forEach { (day, dayEntries) ->
+                                        item(key = "header_$day") {
+                                            DayHeader(
+                                                day = day,
+                                                expanded = expandedDays[day] != false,
+                                                onToggle = {
+                                                    expandedDays[day] = !(expandedDays[day] ?: true)
+                                                })
+                                        }
 
-                                    if (expandedDays[day] != false) {
-                                        items(dayEntries, key = { it.order.session.id }) { entry ->
-                                            val session = entry.order.session
-                                            ReorderableItem(
-                                                state = reorderableLazyColumnState,
-                                                key = session.id,
-                                                modifier = Modifier.animateItem(),
-                                            ) {
-                                                val interactionSource = remember { MutableInteractionSource() }
-                                                Column(
-                                                    modifier = if (isEditMode) {
-                                                        Modifier.rotate(shakeRotation).draggableHandle(
-                                                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                                            onDragStopped = { haptic.performHapticFeedback(HapticFeedbackType.GestureEnd) },
-                                                            interactionSource = interactionSource,
-                                                        )
-                                                    } else {
-                                                        Modifier.pointerInput(entries) {
-                                                            detectTapGestures(onLongPress = {
-                                                                baseline = entries
-                                                                draft = entries
-                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            })
-                                                        }
-                                                    },
+                                        if (expandedDays[day] != false) {
+                                            items(dayEntries, key = { it.order.session.id }) { entry ->
+                                                val session = entry.order.session
+                                                ReorderableItem(
+                                                    state = reorderableLazyColumnState,
+                                                    key = session.id,
+                                                    modifier = Modifier.animateItem(),
                                                 ) {
-                                                    if (entry.order.archived) {
-                                                        Text(
-                                                            stringResource(R.string.timetable_archived_session),
-                                                            style = AppTypography.labelMedium,
-                                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                                    val interactionSource = remember { MutableInteractionSource() }
+                                                    Column(
+                                                        modifier = if (isEditMode) {
+                                                            Modifier.draggableHandle(
+                                                                onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                                                onDragStopped = { haptic.performHapticFeedback(HapticFeedbackType.GestureEnd) },
+                                                                interactionSource = interactionSource,
+                                                            )
+                                                        } else {
+                                                            Modifier.pointerInput(entries) {
+                                                                detectTapGestures(onLongPress = {
+                                                                    baseline = entries
+                                                                    draft = entries
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                })
+                                                            }
+                                                        },
+                                                    ) {
+                                                        if (entry.order.archived || entry.subject.isEnded) {
+                                                            Text(
+                                                                stringResource(if (entry.order.archived) R.string.timetable_archived_session
+                                                                    else R.string.subject_scheduling_paused),
+                                                                style = AppTypography.labelMedium,
+                                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                            )
+                                                        }
+                                                        val index = entries.indexOfFirst { it.order.session.id == session.id }
+                                                        val previous = entries.getOrNull(index - 1)?.order?.takeIf { it.group == entry.order.group }
+                                                        val next = entries.getOrNull(index + 1)?.order?.takeIf { it.group == entry.order.group }
+                                                        val actions = buildList {
+                                                            if (previous != null) add(CustomAccessibilityAction(moveUp) { move(session.id, previous.session.id) })
+                                                            if (next != null) add(CustomAccessibilityAction(moveDown) { move(session.id, next.session.id) })
+                                                        }
+                                                        ScheduleCard(
+                                                            sessionRecord = session,
+                                                            subject = entry.subject,
+                                                            onDelete = viewModel::deleteSession,
+                                                            modifier = Modifier.semantics { customActions = actions },
+                                                            reordering = isEditMode,
                                                         )
-                                                    }
-                                                    val index = entries.indexOfFirst { it.order.session.id == session.id }
-                                                    val actions = buildList {
-                                                        entries.getOrNull(index - 1)?.order?.takeIf { it.group == entry.order.group }?.let { previous ->
-                                                            add(CustomAccessibilityAction(moveUp) { move(session.id, previous.session.id) })
-                                                        }
-                                                        entries.getOrNull(index + 1)?.order?.takeIf { it.group == entry.order.group }?.let { next ->
-                                                            add(CustomAccessibilityAction(moveDown) { move(session.id, next.session.id) })
+                                                        if (isEditMode) FlowRow(Modifier.padding(horizontal = 16.dp)) {
+                                                            TextButton(onClick = { previous?.let { move(session.id, it.session.id) } },
+                                                                enabled = previous != null) { Text(moveUp) }
+                                                            TextButton(onClick = { next?.let { move(session.id, it.session.id) } },
+                                                                enabled = next != null) { Text(moveDown) }
                                                         }
                                                     }
-                                                    ScheduleCard(
-                                                        sessionRecord = session,
-                                                        subject = entry.subject,
-                                                        onDelete = viewModel::deleteSession,
-                                                        modifier = Modifier.semantics { customActions = actions },
-                                                    )
                                                 }
                                             }
                                         }
                                     }
+                                    item { Spacer(modifier = Modifier.height(16.dp)) }
                                 }
-                                item { Spacer(modifier = Modifier.height(16.dp)) }
                             }
                         }
                         AnimatedVisibility(
@@ -304,30 +331,10 @@ fun ScheduleView(
                                     Icon(Icons.Outlined.Add, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "Add Session",
+                                        stringResource(R.string.timetable_add_class),
                                         style = AppTypography.labelMedium,
                                     )
                                 }
-                            }
-                        }
-                        AnimatedVisibility(
-                            visible = isEditMode,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(16.dp),
-                            enter = slideInHorizontally { it } + scaleIn(),
-                            exit = slideOutHorizontally { it } + scaleOut(),
-                        ) {
-                            FloatingActionButton(
-                                onClick = {
-                                    val before = baseline
-                                    val after = draft
-                                    if (before != null && after != null) viewModel.updateSessionOrder(before, after)
-                                    draft = null
-                                    baseline = null
-                                },
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = "Done")
                             }
                         }
                     }

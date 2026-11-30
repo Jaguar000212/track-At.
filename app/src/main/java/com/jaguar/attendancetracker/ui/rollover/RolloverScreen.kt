@@ -127,7 +127,11 @@ internal fun RolloverContent(
                     item { Text(stringResource(R.string.rollover_end, review.newTerm.endDate?.format(formatter)
                         ?: stringResource(R.string.rollover_no_end))) }
                     item { Text(stringResource(R.string.rollover_target, review.newTerm.targetAttendance)) }
-                    item { Text(stringResource(R.string.rollover_copy_scope)) }
+                    item {
+                        Text(stringResource(R.string.rollover_setup_only), style = AppTypography.titleMedium,
+                            modifier = Modifier.semantics { heading() })
+                        Text(stringResource(R.string.rollover_copy_scope))
+                    }
                     items(review.courses) { course ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(14.dp).background(Color(course.color.color(isDark)), CircleShape))

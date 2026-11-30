@@ -682,3 +682,10 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 2. Reopen and apply with the default unchecked option. Only unmarked classes change. Reopen with **Also replace existing marks** checked and verify the count expands to opposite marks, but cancelled classes are unchanged.
 3. Open **Cancel regular classes** with a mix of unmarked regular and extra classes. Only unmarked regular classes are included. Applying never removes an extra or changes a marked class. Spot-check attendance counts immediately and after reopening the app.
 4. If another change makes the reviewed set stale, verify the entire batch is rejected, with no partial marks or count updates. The focused Room fixtures cover stale/wrong-date previews and archived subjects.
+
+### Phase 3 attendance and timetable clarity
+
+- Day View: regular cancellation leaves the class in history; removing an extra asks first and **Keep class** leaves it untouched. Check that class type and attendance status are readable without color.
+- Subject history: verify **All marked** includes cancelled records but not unmarked ones; **Unmarked** is a separate filter. A filter with no matches still shows the filter choices. Verify the rate uses only present and absent; no counted classes should not read as 0% attendance.
+- Timetable: reorder via drag or the visible move buttons. Verify an active row cannot cross into an archived group or another weekday. Use **Discard changes** or system Back and reopen to verify no writes; then reorder and use **Save order**. Archived and paused labels should remain distinct.
+- Semesters: verify the permanent delete dialog points to **Archive semester** as the way to keep data. In rollover, verify the **Copies setup only** heading, the selected courses and optional slots, and the list of data that does not carry over.

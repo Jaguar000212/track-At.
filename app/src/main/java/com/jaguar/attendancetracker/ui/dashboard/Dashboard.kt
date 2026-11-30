@@ -28,8 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Create
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.FloatingActionButton
@@ -81,6 +84,7 @@ fun SemesterHeader(
     val isDark = isSystemInDarkTheme()
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteAlert by remember { mutableStateOf(false) }
+    var showSemesterOptions by remember { mutableStateOf(false) }
 
     val rotationState = animateFloatAsState(if (expanded) 180f else 0f)
     Row(
@@ -102,7 +106,7 @@ fun SemesterHeader(
             },
             shape = CircleShape,
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 Icons.Outlined.Create,
@@ -114,21 +118,16 @@ fun SemesterHeader(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        ElevatedButton(
-            {
-                showDeleteAlert = true
-                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            },
-            shape = CircleShape,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(28.dp)
-        ) {
-            Icon(
-                Icons.Outlined.Delete,
-                contentDescription = "Delete semester",
-                tint = Color(StatusColor.ALERT.color(isDark)),
-                modifier = Modifier.padding(6.dp)
-            )
+        Box {
+            IconButton(onClick = { showSemesterOptions = true }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.MoreVert, stringResource(R.string.terms_more_actions, semester.name))
+            }
+            DropdownMenu(expanded = showSemesterOptions, onDismissRequest = { showSemesterOptions = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.terms_delete_menu)) },
+                    onClick = { showSemesterOptions = false; showDeleteAlert = true },
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -145,7 +144,7 @@ fun SemesterHeader(
         dismissButton = {
             TextButton({ showDeleteAlert = false }) {
                 Text(
-                    "No",
+                    stringResource(R.string.bulk_go_back),
                     style = AppTypography.labelMedium,
                 )
             }
@@ -156,20 +155,20 @@ fun SemesterHeader(
                 showDeleteAlert = false
             }) {
                 Text(
-                    "Yes",
+                    stringResource(R.string.terms_delete_permanently),
                     style = AppTypography.labelMedium,
                 )
             }
         },
         title = {
             Text(
-                "Delete Semester",
+                stringResource(R.string.terms_delete_title, semester.name),
                 style = AppTypography.titleMedium,
             )
         },
         text = {
             Text(
-                "Are you sure you want to delete \"${semester.name}\"? This will also delete every subject in it, along with all of their attendance and schedule data. This operation is not reversible.",
+                stringResource(R.string.terms_delete_detail),
                 style = AppTypography.bodyMedium,
             )
         })

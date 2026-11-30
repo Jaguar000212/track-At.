@@ -2,12 +2,12 @@ package com.jaguar.attendancetracker.ui.subject
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
@@ -25,7 +23,6 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.backend.enums.ClassType
+import com.jaguar.attendancetracker.ui.components.attendanceStatusLabel
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
@@ -46,6 +47,7 @@ import com.jaguar.attendancetracker.backend.enums.StatusColor
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Subject(
     viewModel: SubjectViewModel = hiltViewModel()
@@ -71,25 +73,16 @@ fun Subject(
 
             is SubjectState.Success -> {
                 val subject = state.subject
-                val attendanceRecords = state.attendanceRecords.filter { it.status != null }
-
-                var presentFilter by remember { mutableStateOf(false) }
-                var absentFilter by remember { mutableStateOf(false) }
-                var cancelFilter by remember { mutableStateOf(false) }
-                val records by remember(
-                    attendanceRecords, presentFilter, absentFilter, cancelFilter
-                ) {
-                    derivedStateOf {
-                        if (presentFilter || absentFilter || cancelFilter) attendanceRecords.filter {
-                            when (it.status) {
-                                AttendanceStatus.PRESENT -> presentFilter
-                                AttendanceStatus.ABSENT -> absentFilter
-                                AttendanceStatus.CANCELLED -> cancelFilter
-                                null -> false
-                            }
-                        }
-                        else attendanceRecords
-                    }
+                var filter by rememberSaveable { mutableStateOf(HistoryFilter.MARKED.name) }
+                val mode = HistoryFilter.valueOf(filter)
+                val records = remember(state.attendanceRecords, mode) {
+                    state.attendanceRecords.filter { record -> when (mode) {
+                        HistoryFilter.MARKED -> record.status != null
+                        HistoryFilter.PRESENT -> record.status == AttendanceStatus.PRESENT
+                        HistoryFilter.ABSENT -> record.status == AttendanceStatus.ABSENT
+                        HistoryFilter.CANCELLED -> record.status == AttendanceStatus.CANCELLED
+                        HistoryFilter.PENDING -> record.status == null
+                    } }
                 }
 
                 val currentPercent = subject.attendancePercentage()
@@ -192,7 +185,7 @@ fun Subject(
                                 }
                             }
 
-                            Column(
+                            if (subject.totalClasses > 0) Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.padding(end = 16.dp)
                             ) {
@@ -273,124 +266,49 @@ fun Subject(
                             }
                         }
                     }
-                    if (records.isEmpty()) {
-                        item {
-                            Text(
-                                "No records available!",
-                                style = AppTypography.bodyMedium,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    } else {
-                        item {
-                            Text(
-                                "Records",
-                                style = AppTypography.titleLarge,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                        item {
-                            Row(
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                            ) {
+                    item {
+                        Text(stringResource(R.string.subject_history_heading), style = AppTypography.titleLarge)
+                        Text(stringResource(R.string.subject_history_explanation), style = AppTypography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HistoryFilter.entries.forEach { option ->
                                 FilterChip(
-                                    label = { Text("Present") }, onClick = {
-                                        presentFilter = !presentFilter
-                                        absentFilter = false
-                                        cancelFilter = false
-                                    }, selected = presentFilter
-                                )
-                                FilterChip(
-                                    label = { Text("Absent") }, onClick = {
-                                        absentFilter = !absentFilter
-                                        presentFilter = false
-                                        cancelFilter = false
-                                    }, selected = absentFilter
-                                )
-                                FilterChip(
-                                    label = { Text("Cancelled") }, onClick = {
-                                        cancelFilter = !cancelFilter
-                                        presentFilter = false
-                                        absentFilter = false
-                                    }, selected = cancelFilter
+                                    selected = option == mode,
+                                    onClick = { filter = option.name },
+                                    label = { Text(stringResource(option.label)) },
                                 )
                             }
                         }
-
-                        items(records, key = { it.id }) {
-                            it.Card()
-                        }
                     }
+                    if (records.isEmpty()) {
+                        item { Text(stringResource(R.string.subject_history_empty)) }
+                    }
+                    items(records, key = { it.id }) { it.Card() }
+
                 }
             }
         }
     }
 }
 
+private enum class HistoryFilter(val label: Int) {
+    MARKED(R.string.subject_history_marked),
+    PRESENT(R.string.attendance_present),
+    ABSENT(R.string.attendance_absent),
+    CANCELLED(R.string.attendance_cancelled),
+    PENDING(R.string.attendance_unmarked),
+}
+
 @Composable
 private fun AttendanceRecord.Card() {
-    ElevatedCard(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.Absolute.SpaceBetween,
-            modifier = Modifier
-                .padding(8.dp)
-                .fillMaxWidth()
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .padding(8.dp)
-                    .background(
-                        MaterialTheme.colorScheme.secondaryContainer, CircleShape
-                    ), contentAlignment = Alignment.Center
-            ) {
-                when (status) {
-                    AttendanceStatus.PRESENT -> Text(
-                        "P", style = AppTypography.bodyLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ), color = Color(StatusColor.GOOD.color(isSystemInDarkTheme()))
-                    )
-
-                    AttendanceStatus.ABSENT -> Text(
-                        "A", style = AppTypography.bodyLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ), color = Color(StatusColor.ALERT.color(isSystemInDarkTheme()))
-                    )
-
-                    AttendanceStatus.CANCELLED -> Text(
-                        "C", style = AppTypography.bodyLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ), color = Color(StatusColor.WARNING.color(isSystemInDarkTheme()))
-                    )
-
-                    null -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-            ) {
-                Text(
-                    text = date.format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
-                    style = AppTypography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-                Text(
-                    text = classType.toString(),
-                    style = AppTypography.bodySmall,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
+    ElevatedCard(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)),
+                style = AppTypography.titleMedium)
+            Text(stringResource(
+                R.string.attendance_session_summary,
+                stringResource(if (classType == ClassType.EXTRA) R.string.attendance_extra_class else R.string.attendance_regular_class),
+                stringResource(attendanceStatusLabel(status)),
+            ))
         }
     }
 }
