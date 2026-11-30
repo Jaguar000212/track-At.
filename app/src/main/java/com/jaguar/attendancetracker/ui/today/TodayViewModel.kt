@@ -2,6 +2,7 @@ package com.jaguar.attendancetracker.ui.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jaguar.attendancetracker.backend.AttendanceDatabase
 import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
@@ -23,6 +25,7 @@ import javax.inject.Inject
 internal class TodayViewModel @Inject constructor(
     attendance: AttendanceRepository,
     schedule: ScheduleRepository,
+    database: AttendanceDatabase,
 ) : ViewModel() {
     // Only poll the calendar while the screen is observed. Neither this flow nor the projection
     // materializes attendance records: Day View retains ownership of that existing behavior.
@@ -46,4 +49,15 @@ internal class TodayViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
         TodayState.Loading(LocalDate.now()),
     )
+
+    // Independent read: planner failures must not hide attendance or reset Today navigation.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val planning: StateFlow<TodayPlanning> = state.map { it.date }.distinctUntilChanged()
+        .flatMapLatest { date ->
+            combine(database.boardItemDao().observeDueTask(date), database.examDao().observeUpcomingExam(date)) { task, exam ->
+                val result: TodayPlanning = TodayPlanning.Ready(date, task, exam)
+                result
+            }.onStart { emit(TodayPlanning.Loading) }
+                .catch { emit(TodayPlanning.Unavailable(date)) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), TodayPlanning.Loading)
 }

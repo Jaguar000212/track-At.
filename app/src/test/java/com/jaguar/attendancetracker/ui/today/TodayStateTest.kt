@@ -28,6 +28,7 @@ class TodayStateTest {
         val state = todaySnapshot(date, listOf(present, absent, unmarked, otherDay), emptyList())
 
         assertEquals(listOf(present, absent, unmarked), state.records)
+        assertEquals(subject.name, state.attendanceFocus)
         assertEquals(2, state.markedCount)
         assertEquals(1, state.pendingCount)
         assertEquals(emptyList<SessionsWithSubject>(), state.scheduled)
@@ -77,6 +78,7 @@ class TodayStateTest {
         assertEquals(1, beforeOpeningDay.pendingCount)
         assertEquals(1, afterOpeningDay.pendingCount)
         assertEquals(0, afterMarking.pendingCount)
+        assertEquals(null, afterMarking.attendanceFocus)
         assertEquals(0, afterCancelling.pendingCount)
     }
 

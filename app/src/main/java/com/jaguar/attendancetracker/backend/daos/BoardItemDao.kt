@@ -45,6 +45,9 @@ interface BoardItemDao {
     @Query("UPDATE BoardChecklistItems SET isDone = :done WHERE id = :id AND boardItemId = :parent")
     suspend fun setChecklistDone(parent: UUID, id: UUID, done: Boolean): Int
 
+    @Query("SELECT * FROM BoardItems WHERE isDone = 0 AND dueDate <= :today ORDER BY dueDate, id LIMIT 1")
+    fun observeDueTask(today: LocalDate): Flow<BoardItem?>
+
     @Query("SELECT * FROM BoardItems ORDER BY id")
     fun observeAll(): Flow<List<BoardItem>>
 }

@@ -1,6 +1,8 @@
 package com.jaguar.attendancetracker.ui.today
 
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
+import com.jaguar.attendancetracker.backend.entities.BoardItem
+import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.entities.SessionsWithSubject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import java.time.LocalDate
@@ -15,6 +17,8 @@ internal sealed interface TodayState {
         val records: List<AttendanceWithSubject>,
         val scheduled: List<SessionsWithSubject>,
     ) : TodayState {
+        val attendanceFocus = records.firstOrNull { it.record.status == null }?.subject?.name
+            ?: scheduled.firstOrNull()?.subject?.name
         val pendingCount = records.count { it.record.status == null } + scheduled.size
         val markedCount = records.count {
             it.record.status == AttendanceStatus.PRESENT || it.record.status == AttendanceStatus.ABSENT
@@ -36,4 +40,10 @@ internal fun todaySnapshot(
             !it.session.startDate.isAfter(date) && it.session.id !in savedSessions
     }.sortedBy { it.session.orderNo }
     return TodayState.Ready(date, todayRecords, scheduled)
+}
+
+internal sealed interface TodayPlanning {
+    data object Loading : TodayPlanning
+    data class Unavailable(val date: LocalDate) : TodayPlanning
+    data class Ready(val date: LocalDate, val dueTask: BoardItem?, val nextExam: Exam?) : TodayPlanning
 }

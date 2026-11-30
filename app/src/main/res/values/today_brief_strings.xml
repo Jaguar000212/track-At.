@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_brief_heading">Needs your attention</string>
+    <string name="today_brief_attendance">Class to mark</string>
+    <string name="today_brief_overdue">Overdue task · %1$s</string>
+    <string name="today_brief_due">Task due · %1$s</string>
+    <string name="today_brief_next_exam">Next exam · %1$s</string>
+    <string name="today_brief_open_board">View Board</string>
+    <string name="today_brief_open_exams">View exams</string>
+    <string name="today_brief_explore">Explore</string>
+    <string name="today_brief_planner_unavailable">Couldn’t load tasks or exams here. You can still record attendance.</string>
+</resources>
