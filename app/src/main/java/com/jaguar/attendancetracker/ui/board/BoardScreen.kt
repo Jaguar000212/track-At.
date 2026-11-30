@@ -91,11 +91,13 @@ internal fun BoardContent(
     portability: BoardPortabilityActions? = null,
     entryRequest: PlannerEntryRequest? = null,
     onEntryHandled: () -> Unit = {},
+    today: LocalDate = LocalDate.now(),
 ) {
     val scope = rememberCoroutineScope()
     var showDone by rememberSaveable { mutableStateOf(false) }
     var editor by remember { mutableStateOf<BoardEditor?>(null) }
     var writeFailed by remember { mutableStateOf(false) }
+    var quickPinSaved by rememberSaveable { mutableStateOf(false) }
     var changing by remember { mutableStateOf<UUID?>(null) }
     var checklistParent by remember { mutableStateOf<UUID?>(null) }
     val loading = state is BoardState.Loading
@@ -115,6 +117,7 @@ internal fun BoardContent(
         if (quickCapture && !loading) {
             if (editor == null && checklistParent == null && state is BoardState.Ready) {
                 showDone = false
+                quickPinSaved = false
                 editor = BoardEditor(titleOnly = true)
             }
             onQuickCaptureHandled()
@@ -122,122 +125,164 @@ internal fun BoardContent(
     }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.widthIn(max = 620.dp).fillMaxWidth().testTag("board-list"),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.extraLarge,
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
+            if (quickPinSaved) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(R.string.board_title),
-                            style = MaterialTheme.typography.headlineLarge,
-                            modifier = Modifier.semantics { heading() })
-                        Text(stringResource(R.string.board_description))
+                        Text(stringResource(R.string.board_quick_pin_saved),
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(
+                            onClick = { quickPinSaved = false },
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        ) { Text(stringResource(R.string.board_quick_pin_dismiss)) }
                     }
                 }
             }
-            if (state is BoardState.Ready) {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).testTag("board-list"),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 item {
-                    Button(onClick = { editor = BoardEditor() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.board_add))
-                    }
-                }
-                item {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !showDone, onClick = { showDone = false },
-                            label = { Text(stringResource(R.string.board_open_tasks)) })
-                        FilterChip(selected = showDone, onClick = { showDone = true },
-                            label = { Text(stringResource(R.string.board_done_tasks)) })
-                    }
-                }
-                if (writeFailed) item { BoardWriteError() }
-                val visible = state.items.filter { it.isDone == showDone }
-                    .sortedWith(compareByDescending<BoardItem> { it.isPinned }
-                        .thenBy { it.dueDate == null }.thenBy { it.dueDate }.thenBy { it.id })
-                if (visible.isEmpty()) item {
-                    Text(stringResource(if (showDone) R.string.board_done_empty else R.string.board_open_empty))
-                }
-                items(visible, key = { it.id.toString() }) { task ->
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = MaterialTheme.shapes.large) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(task.title, style = MaterialTheme.typography.titleLarge)
-                            if (task.isPinned) Text(stringResource(R.string.board_pinned), style = MaterialTheme.typography.labelMedium)
-                            task.dueDate?.let {
-                                Text(stringResource(R.string.board_due_display, it.displayDate()))
-                            }
-                            val editDescription = stringResource(R.string.board_edit_named, task.title)
-                            val toggleDescription = stringResource(
-                                if (task.isDone) R.string.board_reopen_named else R.string.board_complete_named, task.title,
-                            )
-                            TextButton(
-                                onClick = { editor = BoardEditor(task.id, task.title, task.dueDate) },
-                                modifier = Modifier.semantics { contentDescription = editDescription },
-                            ) {
-                                Text(stringResource(R.string.board_edit))
-                            }
-                            if (portability != null) {
-                                val pinResource = if (task.isPinned) R.string.board_unpin else R.string.board_pin
-                                val pinLabel = stringResource(
-                                    if (task.isPinned) R.string.board_unpin_named else R.string.board_pin_named, task.title,
-                                )
-                                val checklistLabel = stringResource(R.string.board_checklist_named, task.title)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(
-                                        enabled = changing == null,
-                                        modifier = Modifier.semantics { contentDescription = pinLabel },
-                                        onClick = {
-                                            if (changing == null) {
-                                                changing = task.id
-                                                writeFailed = false
-                                                scope.launch {
-                                                    try { writeFailed = !portability.setPinned(task.id, !task.isPinned) }
-                                                    finally { changing = null }
-                                                }
-                                            }
-                                        },
-                                    ) { Text(stringResource(pinResource)) }
-                                    TextButton(
-                                        onClick = { checklistParent = task.id },
-                                        modifier = Modifier.semantics { contentDescription = checklistLabel },
-                                    ) { Text(stringResource(R.string.board_checklist_title)) }
-                                }
-                            }
-                            TextButton(
-                                enabled = changing == null,
-                                modifier = Modifier.semantics { contentDescription = toggleDescription },
-                                onClick = {
-                                    if (changing == null) {
-                                        changing = task.id
-                                        writeFailed = false
-                                        scope.launch {
-                                            try { writeFailed = !changeDone(task.id, !task.isDone) }
-                                            finally { changing = null }
-                                        }
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(if (task.isDone) R.string.board_reopen else R.string.board_complete))
-                            }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.board_title),
+                                style = MaterialTheme.typography.headlineLarge,
+                                modifier = Modifier.semantics { heading() })
+                            Text(stringResource(R.string.board_description))
                         }
                     }
                 }
-            } else if (state is BoardState.Loading) {
-                item { CircularProgressIndicator() }
-            } else {
-                item { Text(stringResource(R.string.board_load_error), color = MaterialTheme.colorScheme.error) }
+                if (state is BoardState.Ready) {
+                    item {
+                        Button(onClick = { editor = BoardEditor() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.board_add))
+                        }
+                    }
+                    item {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = !showDone, onClick = { showDone = false },
+                                label = { Text(stringResource(R.string.board_open_tasks)) })
+                            FilterChip(selected = showDone, onClick = { showDone = true },
+                                label = { Text(stringResource(R.string.board_done_tasks)) })
+                        }
+                    }
+                    if (writeFailed) item { BoardWriteError() }
+                    val visible = state.items.filter { it.isDone == showDone }
+                        .sortedWith(compareByDescending<BoardItem> { it.isPinned }
+                            .thenBy { it.dueDate == null }.thenBy { it.dueDate }.thenBy { it.id })
+                    if (visible.isEmpty()) item {
+                        Text(stringResource(if (showDone) R.string.board_done_empty else R.string.board_open_empty))
+                    }
+                    items(visible, key = { it.id.toString() }) { task ->
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.large) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text(task.title, style = MaterialTheme.typography.titleLarge)
+                                if (task.isPinned) Text(stringResource(R.string.board_pinned), style = MaterialTheme.typography.labelMedium)
+                                val due = task.dueDate
+                                if (due != null) {
+                                    val overdue = !task.isDone && due < today
+                                    val dueLabel = when {
+                                        overdue -> R.string.board_overdue_on
+                                        !task.isDone && due == today -> R.string.board_due_today
+                                        else -> R.string.board_due_display
+                                    }
+                                    Text(
+                                        stringResource(dueLabel, due.displayDate()),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    Text(stringResource(R.string.board_no_due), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                state.checklistProgress[task.id]?.let { progress ->
+                                    Text(stringResource(R.string.board_checklist_progress, progress.done, progress.total),
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                                val editDescription = stringResource(R.string.board_edit_named, task.title)
+                                val toggleDescription = stringResource(
+                                    if (task.isDone) R.string.board_reopen_named else R.string.board_complete_named, task.title,
+                                )
+                                TextButton(
+                                    enabled = changing == null,
+                                    modifier = Modifier.semantics { contentDescription = toggleDescription },
+                                    onClick = {
+                                        if (changing == null) {
+                                            changing = task.id
+                                            writeFailed = false
+                                            scope.launch {
+                                                try { writeFailed = !changeDone(task.id, !task.isDone) }
+                                                finally { changing = null }
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(if (task.isDone) R.string.board_reopen else R.string.board_complete))
+                                }
+                                TextButton(
+                                    onClick = { editor = BoardEditor(task.id, task.title, task.dueDate) },
+                                    modifier = Modifier.semantics { contentDescription = editDescription },
+                                ) {
+                                    Text(stringResource(R.string.board_edit))
+                                }
+                                if (portability != null) {
+                                    val pinResource = if (task.isPinned) R.string.board_unpin else R.string.board_pin
+                                    val pinLabel = stringResource(
+                                        if (task.isPinned) R.string.board_unpin_named else R.string.board_pin_named, task.title,
+                                    )
+                                    val checklistLabel = stringResource(R.string.board_checklist_named, task.title)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            enabled = changing == null,
+                                            modifier = Modifier.semantics { contentDescription = pinLabel },
+                                            onClick = {
+                                                if (changing == null) {
+                                                    changing = task.id
+                                                    writeFailed = false
+                                                    scope.launch {
+                                                        try { writeFailed = !portability.setPinned(task.id, !task.isPinned) }
+                                                        finally { changing = null }
+                                                    }
+                                                }
+                                            },
+                                        ) { Text(stringResource(pinResource)) }
+                                        TextButton(
+                                            onClick = { checklistParent = task.id },
+                                            modifier = Modifier.semantics { contentDescription = checklistLabel },
+                                        ) { Text(stringResource(R.string.board_checklist_title)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (state is BoardState.Loading) {
+                    item { CircularProgressIndicator() }
+                } else {
+                    item { Text(stringResource(R.string.board_load_error), color = MaterialTheme.colorScheme.error) }
+                }
             }
         }
     }
     editor?.let { item ->
-        BoardEditorDialog(item, close = { editor = null }, save = { title, due -> saveTask(item.id, title, due) })
+        BoardEditorDialog(
+            item, close = { editor = null },
+            save = { title, due ->
+                saveTask(item.id, title, due).also { saved ->
+                    if (saved && item.titleOnly) quickPinSaved = true
+                }
+            },
+        )
     }
     checklistParent?.let { id ->
         if (portability != null) BoardChecklistDialog(id, close = { checklistParent = null }, actions = portability)
