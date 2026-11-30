@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attendance_present">Present</string>
+    <string name="attendance_absent">Absent</string>
+    <string name="attendance_cancelled">Cancelled</string>
+    <string name="attendance_unmarked">Unmarked</string>
+    <string name="attendance_regular_class">Regular class</string>
+    <string name="attendance_extra_class">Extra class</string>
+    <string name="attendance_session_summary">%1$s · %2$s</string>
+    <string name="attendance_room">Room: %s</string>
+    <string name="attendance_instructor">Instructor: %s</string>
+    <string name="attendance_cancel_regular">Cancel class</string>
+    <string name="attendance_remove_extra">Remove extra class</string>
+    <string name="attendance_remove_extra_title">Remove extra class for %s?</string>
+    <string name="attendance_remove_extra_detail">This removes this class and any attendance mark on it. Your regular timetable is unchanged.</string>
+    <string name="attendance_keep_extra">Keep class</string>
+    <string name="subject_no_counted_classes">No classes counted yet</string>
+    <string name="subject_marked_summary">%1$d present out of %2$d counted</string>
+    <string name="subject_no_classes_to_spare">No classes to spare</string>
+    <plurals name="subject_classes_needed">
+        <item quantity="one">Attend %d more class to reach your target</item>
+        <item quantity="other">Attend %d more classes to reach your target</item>
+    </plurals>
+    <plurals name="subject_classes_spare">
+        <item quantity="one">%d class to spare</item>
+        <item quantity="other">%d classes to spare</item>
+    </plurals>
+    <string name="subject_edit_named">Edit %s</string>
+    <string name="subject_delete_named">Delete %s</string>
+    <string name="subject_delete_action">Delete subject</string>
+    <string name="subject_delete_detail">This permanently removes the subject, its attendance, and its timetable slots.</string>
+    <string name="subject_history_heading">Attendance history</string>
+    <string name="subject_history_explanation">Only present and absent count toward the rate. Unmarked classes are listed separately.</string>
+    <string name="subject_history_marked">All marked</string>
+    <string name="subject_history_empty">No classes match this filter.</string>
+    <string name="timetable_reorder_action">Reorder classes</string>
+    <string name="timetable_reorder_help">Drag or use Move up and Move down. Classes stay on the same day and in the same active or archived group.</string>
+    <string name="timetable_discard_order">Discard changes</string>
+    <string name="timetable_save_order">Save order</string>
+    <string name="timetable_empty">No timetable classes yet.</string>
+    <string name="timetable_expanded">Expanded</string>
+    <string name="timetable_collapsed">Collapsed</string>
+    <string name="timetable_add_class">Add class</string>
+    <string name="timetable_load_failed">Could not load the timetable.</string>
+    <string name="timetable_remove_slot">Remove timetable slot</string>
+    <string name="timetable_remove_slot_named">Remove timetable slot for %s</string>
+    <string name="timetable_remove_slot_detail">This stops the slot from adding new classes. Existing attendance records are kept.</string>
+    <string name="terms_delete_title">Permanently delete %s?</string>
+    <string name="terms_delete_detail">This permanently removes the semester, its subjects, attendance and timetable. To keep the records instead, go back and choose Archive semester.</string>
+    <string name="terms_delete_permanently">Delete permanently</string>
+    <string name="rollover_setup_only">Copies setup only</string>
+    <string name="attendance_previous_day">Previous day</string>
+    <string name="attendance_next_day">Next day</string>
+    <string name="attendance_empty_day">No classes on this date.</string>
+    <string name="terms_more_actions">More actions for %s</string>
+    <string name="terms_delete_menu">Permanently delete semester</string>
+</resources>

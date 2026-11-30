@@ -168,7 +168,7 @@ fun DayView(
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 },
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.attendance_previous_day))
             }
 
             AnimatedContent(
@@ -204,7 +204,7 @@ fun DayView(
                     viewModel.loadDate(currentDate.plusDays(1))
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 }) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.attendance_next_day))
             }
         }
 
@@ -228,7 +228,7 @@ fun DayView(
                 is DayState.Success -> {
                     val dayRecords = (uiState as DayState.Success).dayRecords
                     if (dayRecords.isEmpty()) Text(
-                        "No session for today.",
+                        stringResource(R.string.attendance_empty_day),
                         style = AppTypography.bodyMedium,
                         modifier = Modifier.align(Alignment.Center)
                     )
