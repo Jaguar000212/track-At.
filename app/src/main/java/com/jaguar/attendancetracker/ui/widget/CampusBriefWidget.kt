@@ -84,26 +84,43 @@ class CampusBriefWidget : GlanceAppWidget() {
     }
 }
 
+internal enum class BriefLayout { COMPACT, EXPANDED, OPEN_ONLY }
+
+internal fun campusBriefLayout(widthDp: Float, heightDp: Float, fontScale: Float): BriefLayout = when {
+    // Leave room for readable text instead of shrinking the font or clipping a count.
+    fontScale >= 1.5f -> BriefLayout.OPEN_ONLY
+    widthDp >= expanded.width.value && heightDp >= expanded.height.value -> BriefLayout.EXPANDED
+    else -> BriefLayout.COMPACT
+}
+
+internal fun campusBriefLines(context: Context, counts: CampusBriefCounts?, layout: BriefLayout): List<String> {
+    if (layout == BriefLayout.OPEN_ONLY) return emptyList()
+    if (counts == null) return listOf(context.getString(R.string.campus_brief_unavailable))
+    val asOf = counts.asOf.format(DateTimeFormatter.ofLocalizedDate(
+        if (layout == BriefLayout.EXPANDED) FormatStyle.MEDIUM else FormatStyle.SHORT,
+    ))
+    return buildList {
+        add(context.getString(R.string.campus_brief_as_of, asOf))
+        add(context.getString(R.string.campus_brief_saved, counts.savedMarked, counts.savedUnmarked))
+        if (layout == BriefLayout.EXPANDED) {
+            add(context.getString(R.string.campus_brief_upcoming, counts.dueTasks, counts.datedExams))
+        }
+    }
+}
+
 @OptIn(ExperimentalGlanceApi::class)
 @Composable
 private fun BriefContent(counts: CampusBriefCounts?) {
     val context = LocalContext.current
-    val showUpcoming = LocalSize.current.width >= expanded.width && LocalSize.current.height >= expanded.height
+    val size = LocalSize.current
+    val layout = campusBriefLayout(size.width.value, size.height.value, context.resources.configuration.fontScale)
     val normal = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 13.sp)
     Scaffold(backgroundColor = GlanceTheme.colors.background) {
         Column(GlanceModifier.fillMaxSize().clickable(actionStartActivity(campusBriefTodayIntent(context))).padding(8.dp)) {
             Text(context.getString(R.string.campus_brief_title),
                 style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-            if (counts == null) {
-                Text(context.getString(R.string.campus_brief_unavailable), style = normal)
-            } else {
-                val date = counts.asOf.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                Text(context.getString(R.string.campus_brief_as_of, date), style = normal)
-                Text(context.getString(R.string.campus_brief_saved, counts.savedMarked, counts.savedUnmarked), style = normal)
-                if (showUpcoming) {
-                    Text(context.getString(R.string.campus_brief_upcoming, counts.dueTasks, counts.datedExams), style = normal)
-                }
-            }
+            campusBriefLines(context, counts, layout).forEach { Text(it, style = normal) }
+            // At larger text sizes keep a clear action without showing partial metrics.
             Text(context.getString(R.string.campus_brief_open_today),
                 style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
         }
