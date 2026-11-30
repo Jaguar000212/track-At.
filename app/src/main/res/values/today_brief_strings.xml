@@ -9,4 +9,12 @@
     <string name="today_brief_open_exams">View exams</string>
     <string name="today_brief_explore">Explore</string>
     <string name="today_brief_planner_unavailable">Couldn’t load tasks or exams here. You can still record attendance.</string>
+    <string name="today_quick_add">Quick add</string>
+    <string name="today_log_class">Log a class</string>
+    <string name="today_add_subject">Go to subjects</string>
+    <string name="agenda_day_item_count">%1$d</string>
+    <plurals name="agenda_day_item_description">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
 </resources>

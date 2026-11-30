@@ -8,6 +8,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
@@ -18,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.jaguar.attendancetracker.ui.agenda.AgendaScreen
+import com.jaguar.attendancetracker.ui.agenda.AgendaKind
 import com.jaguar.attendancetracker.ui.board.BoardScreen
 import com.jaguar.attendancetracker.ui.dashboard.Dashboard
 import com.jaguar.attendancetracker.ui.dayView.DayView
@@ -43,6 +49,22 @@ fun Navigation(
     // state rather than closing over the request value from graph construction.
     val latestCapture = rememberUpdatedState(quickCaptureEntry)
     val latestHandled = rememberUpdatedState(onQuickCaptureHandled)
+    var entryAction by remember { mutableStateOf<Pair<NavBackStackEntry, PlannerEntryRequest>?>(null) }
+    val visibleEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(visibleEntry) {
+        if (entryAction?.first != navController.currentBackStackEntry) entryAction = null
+    }
+    fun openWithAction(destination: Destinations, action: PlannerEntryRequest = PlannerEntryRequest()) {
+        navController.navigate(destination.route) { launchSingleTop = true }
+        val entry = navController.currentBackStackEntry
+        if (entry != null && entry.destination.route == destination.route) entryAction = entry to action
+    }
+    fun requestFor(entry: NavBackStackEntry) =
+        entryAction?.takeIf { it.first == entry && visibleEntry == entry }?.second
+    fun consume(entry: NavBackStackEntry) {
+        if (entryAction?.first == entry) entryAction = null
+    }
+
     NavHost(
         navController = navController,
         startDestination = Destinations.TODAY.route,
@@ -69,6 +91,9 @@ fun Navigation(
         }) {
         composable(Destinations.TODAY.route) {
             Today(
+                addTask = { openWithAction(Destinations.BOARD) },
+                addExam = { openWithAction(Destinations.EXAMS) },
+                logClass = { openWithAction(Destinations.DAYVIEW) },
                 openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
                 openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
                 openDayView = {
@@ -89,13 +114,22 @@ fun Navigation(
                 },
             )
         }
-        composable(Destinations.AGENDA.route) { AgendaScreen(onBack = { navController.popBackStack() }) }
+        composable(Destinations.AGENDA.route) {
+            AgendaScreen(onBack = { navController.popBackStack() }, onOpenItem = { item ->
+                val target = if (item.kind == AgendaKind.TASK) Destinations.BOARD else Destinations.EXAMS
+                openWithAction(target, PlannerEntryRequest(item.id))
+            })
+        }
         composable(Destinations.INSIGHTS.route) { InsightsScreen() }
         composable(Destinations.LEAVE.route) { LeaveScreen() }
-        composable(Destinations.EXAMS.route) { ExamsScreen() }
+        composable(Destinations.EXAMS.route) { entry ->
+            ExamsScreen(entryRequest = requestFor(entry), onEntryHandled = { consume(entry) })
+        }
         composable(Destinations.BOARD.route) { entry ->
             val current = navController.currentBackStackEntryAsState().value
             BoardScreen(
+                entryRequest = requestFor(entry),
+                onEntryHandled = { consume(entry) },
                 quickCapture = latestCapture.value == entry && current == entry,
                 onQuickCaptureHandled = { latestHandled.value(entry) },
             )
@@ -107,8 +141,9 @@ fun Navigation(
             "${Destinations.TERM_ROLLOVER.route}/{termId}",
             arguments = listOf(navArgument("termId") { type = NavType.StringType }),
         ) { RolloverScreen(onDone = { navController.popBackStack() }) }
-        composable(Destinations.DAYVIEW.route) {
-            DayView()
+        composable(Destinations.DAYVIEW.route) { entry ->
+            DayView(openManualEntry = requestFor(entry) != null, onManualEntryHandled = { consume(entry) },
+                onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
         }
         composable(Destinations.SCHEDULE.route) {
             ScheduleView()

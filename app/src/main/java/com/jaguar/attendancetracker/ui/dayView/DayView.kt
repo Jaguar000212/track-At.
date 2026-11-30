@@ -52,6 +52,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.jaguar.attendancetracker.backend.entities.Subject
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,11 +85,15 @@ import java.util.UUID
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DayView(
-    viewModel: DayViewModel = hiltViewModel()
+    viewModel: DayViewModel = hiltViewModel(),
+    openManualEntry: Boolean = false,
+    onManualEntryHandled: () -> Unit = {},
+    onAddSubject: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val subjects by viewModel.subjects.collectAsStateWithLifecycle(emptyList())
+    val loadedSubjects: List<Subject>? by viewModel.subjects.collectAsStateWithLifecycle(initialValue = null)
+    val subjects = loadedSubjects.orEmpty()
     val extraRejected by viewModel.extraRejected.collectAsStateWithLifecycle()
     if (extraRejected) {
         AlertDialog(
@@ -112,7 +119,13 @@ fun DayView(
         initialSelectedDateMillis = currentDate.toPickerDateMillis()
     )
 
-    var showAddClassDialog by remember { mutableStateOf(false) }
+    var showAddClassDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openManualEntry, uiState is DayState.Success) {
+        if (openManualEntry && uiState is DayState.Success) {
+            showAddClassDialog = true
+            onManualEntryHandled()
+        }
+    }
     var showDatePicker: Boolean by remember { mutableStateOf(false) }
 
     Column {
@@ -300,7 +313,7 @@ fun DayView(
                     }
 
 
-                    if (showAddClassDialog) {
+                    if (showAddClassDialog && loadedSubjects != null) {
                         if (subjects.isEmpty()) {
                             AlertDialog(onDismissRequest = { showAddClassDialog = false }, title = {
                                 Text(
@@ -313,11 +326,15 @@ fun DayView(
                                     style = AppTypography.bodyMedium,
                                 )
                             }, confirmButton = {
-                                TextButton({ showAddClassDialog = false }) {
-                                    Text(
-                                        "OK",
-                                        style = AppTypography.labelMedium,
-                                    )
+                                TextButton(onClick = {
+                                    if (onAddSubject == null) showAddClassDialog = false else onAddSubject()
+                                }) {
+                                    Text(stringResource(if (onAddSubject == null) android.R.string.ok
+                                        else R.string.today_add_subject))
+                                }
+                            }, dismissButton = {
+                                TextButton(onClick = { showAddClassDialog = false }) {
+                                    Text(stringResource(android.R.string.cancel))
                                 }
                             })
                             return

@@ -62,15 +62,30 @@ import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.entities.Semester
+import com.jaguar.attendancetracker.navigation.PlannerEntryRequest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun ExamsScreen(viewModel: ExamsViewModel = hiltViewModel()) {
+internal fun ExamsScreen(
+    entryRequest: PlannerEntryRequest? = null,
+    onEntryHandled: () -> Unit = {},
+    viewModel: ExamsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val reminder by viewModel.reminder.collectAsStateWithLifecycle()
+    LaunchedEffect(entryRequest, state is ExamsState.Loading) {
+        val request = entryRequest ?: return@LaunchedEffect
+        val snapshot = state
+        if (snapshot is ExamsState.Loading) return@LaunchedEffect
+        if (snapshot is ExamsState.Ready) {
+            val exam = snapshot.exams.firstOrNull { it.id == request.itemId }
+            if (request.itemId == null || exam != null) viewModel.edit(exam)
+        }
+        onEntryHandled()
+    }
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
