@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +27,9 @@ import com.jaguar.attendancetracker.backend.AttendanceDatabase
 import com.jaguar.attendancetracker.backend.entities.BoardItem
 import com.jaguar.attendancetracker.backend.entities.BoardChecklistItem
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -98,6 +102,8 @@ class BoardScreenTest {
             compose.onNode(hasSetTextAction()).performTextInput("Canceled capture")
             compose.onNodeWithText(context.getString(R.string.board_cancel)).performClick()
             compose.onNodeWithText(title).assertDoesNotExist()
+            val receipt = context.getString(R.string.board_quick_pin_saved)
+            compose.onNodeWithText(receipt).assertDoesNotExist()
             assertTrue(runBlocking { db.plannerRestoreDao().board() }.isEmpty())
 
             compose.runOnIdle { capture.value = true }
@@ -108,8 +114,47 @@ class BoardScreenTest {
             val stored = runBlocking { db.plannerRestoreDao().board() }.single()
             assertEquals("Saved capture", stored.title)
             assertNull(stored.dueDate)
+            compose.waitUntil(timeoutMillis = 5000) {
+                compose.onAllNodes(hasText(receipt)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(receipt).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.board_quick_pin_dismiss)).performClick()
+            compose.onNodeWithText(receipt).assertDoesNotExist()
         } finally { db.close() }
     }
+    @Test fun boardDueLabelsUseLocalDateAndDoNotCallCompletedTasksOverdue() {
+        val today = LocalDate.of(2026, 11, 30)
+        val due = today.minusDays(1)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val formatted = due.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        val items = listOf(
+            BoardItem(title = "Late task", dueDate = due),
+            BoardItem(title = "Today task", dueDate = today),
+            BoardItem(title = "Completed task", dueDate = due, isDone = true),
+        )
+        compose.setContent {
+            MaterialTheme {
+                BoardContent(BoardState.Ready(items), saveTask = { _, _, _ -> false },
+                    changeDone = { _, _ -> false }, today = today)
+            }
+        }
+        val list = compose.onNodeWithTag("board-list")
+        val overdue = context.getString(R.string.board_overdue_on, formatted)
+        val dueToday = context.getString(R.string.board_due_today,
+            today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+        list.performScrollToNode(hasText(overdue))
+        compose.onNodeWithText(overdue).assertIsDisplayed()
+        list.performScrollToNode(hasText(dueToday))
+        compose.onNodeWithText(dueToday).assertIsDisplayed()
+        val doneFilter = context.getString(R.string.board_done_tasks)
+        list.performScrollToNode(hasText(doneFilter))
+        compose.onNodeWithText(doneFilter).performClick()
+        val completedDue = context.getString(R.string.board_due_display, formatted)
+        list.performScrollToNode(hasText(completedDue))
+        compose.onNodeWithText(completedDue).assertIsDisplayed()
+        compose.onNodeWithText(overdue).assertDoesNotExist()
+    }
+
     @Test fun boardPinsAndEditsChecklistWithoutChangingTaskCompletion() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
@@ -143,6 +188,9 @@ class BoardScreenTest {
             val list = compose.onNodeWithTag("board-list")
             list.performScrollToNode(hasContentDescription(unpin))
             compose.onNodeWithContentDescription(unpin).assertIsDisplayed()
+            val initialProgress = context.getString(R.string.board_checklist_progress, 0, 1)
+            list.performScrollToNode(hasText(initialProgress))
+            compose.onNodeWithText(initialProgress).assertIsDisplayed()
             list.performScrollToNode(hasContentDescription(openChecklist))
             compose.onNodeWithContentDescription(openChecklist).assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.OnClick)
@@ -168,6 +216,11 @@ class BoardScreenTest {
             compose.waitUntil(timeoutMillis = 5000) {
                 runBlocking { db.boardItemDao().checklistItems(task.id).last().isDone }
             }
+            val cards = runBlocking { db.boardItemDao().observeCards().first() }
+            val card = cards.single { it.item.id == task.id }
+            assertEquals(1, card.checklistDone)
+            assertEquals(2, card.checklistTotal)
+            assertEquals(0, cards.single { it.item.id == sooner.id }.checklistTotal)
             val rows = runBlocking { db.boardItemDao().checklistItems(task.id) }
             assertEquals(imported.copy(position = 0), rows.first())
             assertEquals(listOf(0, 1), rows.map { it.position })

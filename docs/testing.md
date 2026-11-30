@@ -689,3 +689,9 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 - Subject history: verify **All marked** includes cancelled records but not unmarked ones; **Unmarked** is a separate filter. A filter with no matches still shows the filter choices. Verify the rate uses only present and absent; no counted classes should not read as 0% attendance.
 - Timetable: reorder via drag or the visible move buttons. Verify an active row cannot cross into an archived group or another weekday. Use **Discard changes** or system Back and reopen to verify no writes; then reorder and use **Save order**. Archived and paused labels should remain distinct.
 - Semesters: verify the permanent delete dialog points to **Archive semester** as the way to keep data. In rollover, verify the **Copies setup only** heading, the selected courses and optional slots, and the list of data that does not carry over.
+
+### Board due dates, checklist progress, and Quick Pin
+
+- Add a task due yesterday, today, and tomorrow, plus a task without a date. Open tasks show overdue, today, a future date, or no due date. Completed tasks retain their date but never appear overdue.
+- Check a step and return to Board. The card's completed/total step count updates without changing whether the whole task is done. Pinning and editing do not change the count.
+- Open Quick Pin from the widget and cancel: no task or save receipt. Open it again and save: one undated Board task and a dismissible **Task saved to Board** receipt. A failed save must not show the receipt or close the draft.

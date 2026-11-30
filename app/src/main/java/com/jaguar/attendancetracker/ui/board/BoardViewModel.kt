@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.jaguar.attendancetracker.backend.AttendanceDatabase
+import com.jaguar.attendancetracker.backend.daos.BoardCardRow
 import com.jaguar.attendancetracker.backend.entities.BoardItem
 import com.jaguar.attendancetracker.backend.entities.BoardChecklistItem
 import com.jaguar.attendancetracker.backend.entities.MAX_BOARD_CHECKLIST_TEXT
@@ -21,14 +22,26 @@ import javax.inject.Inject
 internal sealed interface BoardState {
     data object Loading : BoardState
     data object Unavailable : BoardState
-    data class Ready(val items: List<BoardItem>) : BoardState
+    data class Ready(
+        val items: List<BoardItem>,
+        val checklistProgress: Map<UUID, ChecklistProgress> = emptyMap(),
+    ) : BoardState
 }
+
+internal data class ChecklistProgress(val done: Int, val total: Int)
 
 @HiltViewModel
 internal class BoardViewModel @Inject constructor(private val database: AttendanceDatabase) : ViewModel() {
     private val dao = database.boardItemDao()
 
-    val state = dao.observeAll().map<List<BoardItem>, BoardState> { BoardState.Ready(it) }
+    val state = dao.observeCards().map<List<BoardCardRow>, BoardState> { rows ->
+        BoardState.Ready(
+            items = rows.map { it.item },
+            checklistProgress = rows.filter { it.checklistTotal > 0 }.associate {
+                it.item.id to ChecklistProgress(it.checklistDone, it.checklistTotal)
+            },
+        )
+    }
         .catch { emit(BoardState.Unavailable) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardState.Loading)
 

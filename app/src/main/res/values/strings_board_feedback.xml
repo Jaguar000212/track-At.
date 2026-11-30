@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_overdue_on">Overdue · %s</string>
+    <string name="board_due_today">Due today · %s</string>
+    <string name="board_checklist_progress">%1$d of %2$d checklist steps done</string>
+    <string name="board_quick_pin_saved">Task saved to Board</string>
+    <string name="board_quick_pin_dismiss">Dismiss</string>
+</resources>

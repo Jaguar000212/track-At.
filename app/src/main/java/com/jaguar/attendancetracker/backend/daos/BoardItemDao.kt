@@ -1,6 +1,7 @@
 package com.jaguar.attendancetracker.backend.daos
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -9,6 +10,12 @@ import com.jaguar.attendancetracker.backend.entities.BoardItem
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.util.UUID
+
+data class BoardCardRow(
+    @Embedded val item: BoardItem,
+    val checklistTotal: Int,
+    val checklistDone: Int,
+)
 
 @Dao
 interface BoardItemDao {
@@ -47,6 +54,16 @@ interface BoardItemDao {
 
     @Query("SELECT * FROM BoardItems WHERE isDone = 0 AND dueDate <= :today ORDER BY dueDate, id LIMIT 1")
     fun observeDueTask(today: LocalDate): Flow<BoardItem?>
+
+    @Query("""
+        SELECT b.*, coalesce(c.total, 0) AS checklistTotal, coalesce(c.done, 0) AS checklistDone
+        FROM BoardItems b LEFT JOIN (
+            SELECT boardItemId, count(*) AS total, sum(CASE WHEN isDone = 1 THEN 1 ELSE 0 END) AS done
+            FROM BoardChecklistItems GROUP BY boardItemId
+        ) c ON c.boardItemId = b.id
+        ORDER BY b.id
+    """)
+    fun observeCards(): Flow<List<BoardCardRow>>
 
     @Query("SELECT * FROM BoardItems ORDER BY id")
     fun observeAll(): Flow<List<BoardItem>>
