@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exams_date_passed">Date passed · %s</string>
+    <string name="exams_today">Today · %s</string>
+    <string name="exams_upcoming">Upcoming · %s</string>
+    <string name="exam_reminder_preset_explanation">Choose a preset or set a custom date and time. Review the time before enabling.</string>
+    <string name="exam_reminder_day_before">Day before · %s</string>
+    <string name="exam_reminder_morning_of">Morning of · %s</string>
+    <string name="exam_reminder_card_time">%1$s at %2$s · %3$s</string>
+    <string name="exams_past_section">Past dates</string>
+    <string name="exams_add_date_later">You can save now and add a date later. Reminders are optional.</string>
+</resources>

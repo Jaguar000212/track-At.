@@ -107,6 +107,7 @@ internal fun ExamsScreen(
             permissionWaiting = reminder.permissionWaiting,
             changeDate = viewModel::changeReminderDate,
             changeClock = viewModel::changeReminderClock,
+            choosePreset = viewModel::changeReminderPreset,
             close = viewModel::closeReminder,
             disable = viewModel::disableReminder,
             enable = {
@@ -147,6 +148,7 @@ internal fun ExamsContent(
     save: () -> Unit,
     reminder: ReminderUiState = ReminderUiState(),
     openReminder: ((Exam) -> Unit)? = null,
+    today: LocalDate = LocalDate.now(),
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -184,8 +186,9 @@ internal fun ExamsContent(
                             Text(stringResource(R.string.exams_add))
                         }
                     }
-                    val scheduled = state.exams.filter { it.date != null }
+                    val dated = state.exams.filter { it.date != null }
                         .sortedWith(compareBy<Exam> { it.date }.thenBy { it.title }.thenBy { it.id })
+                    val (scheduled, past) = dated.partition { requireNotNull(it.date) >= today }
                     val undated = state.exams.filter { it.date == null }
                         .sortedWith(compareBy<Exam> { it.title }.thenBy { it.id })
                     val terms = state.semesters.associateBy { it.id }
@@ -195,7 +198,7 @@ internal fun ExamsContent(
                     if (scheduled.isNotEmpty()) {
                         item { SectionTitle(R.string.exams_scheduled) }
                         items(scheduled, key = { it.id.toString() }) { exam ->
-                            ExamCard(exam, terms[exam.semesterId], edit = { edit(exam) },
+                            ExamCard(exam, terms[exam.semesterId], today, edit = { edit(exam) },
                                 reminderAction = openReminder?.let { action -> { action(exam) } },
                                 status = reminder.statusFor(exam),
                                 reminderEnabled = !reminder.opening && !reminder.statusUnavailable)
@@ -204,7 +207,17 @@ internal fun ExamsContent(
                     if (undated.isNotEmpty()) {
                         item { SectionTitle(R.string.exams_undated) }
                         items(undated, key = { it.id.toString() }) { exam ->
-                            ExamCard(exam, terms[exam.semesterId], edit = { edit(exam) })
+                            ExamCard(exam, terms[exam.semesterId], today, edit = { edit(exam) })
+                        }
+                    }
+                    if (past.isNotEmpty()) {
+                        item { SectionTitle(R.string.exams_past_section) }
+                        items(past.asReversed(), key = { it.id.toString() }) { exam ->
+                            val status = reminder.statusFor(exam)
+                            ExamCard(exam, terms[exam.semesterId], today, edit = { edit(exam) },
+                                status = status,
+                                reminderAction = openReminder?.takeIf { status != null }?.let { action -> { action(exam) } },
+                                reminderEnabled = !reminder.opening && !reminder.statusUnavailable)
                         }
                     }
                 }
@@ -226,14 +239,22 @@ private fun SectionTitle(label: Int) {
 
 @Composable
 private fun ExamCard(
-    exam: Exam, semester: Semester?, edit: () -> Unit, reminderAction: (() -> Unit)? = null,
+    exam: Exam, semester: Semester?, today: LocalDate, edit: () -> Unit, reminderAction: (() -> Unit)? = null,
     status: com.jaguar.attendancetracker.backend.reminders.ReminderStatus? = null,
     reminderEnabled: Boolean = true,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(exam.title, style = MaterialTheme.typography.titleLarge)
-            Text(exam.date?.displayDate() ?: stringResource(R.string.exams_date_tbd))
+            val date = exam.date
+            Text(
+                if (date == null) stringResource(R.string.exams_date_tbd)
+                else stringResource(when {
+                    date < today -> R.string.exams_date_passed
+                    date == today -> R.string.exams_today
+                    else -> R.string.exams_upcoming
+                }, date.displayDate()),
+            )
             Text(semesterName(semester))
             if (status != null) {
                 val label = when {
@@ -242,6 +263,17 @@ private fun ExamCard(
                     else -> R.string.exam_reminder_not_queued
                 }
                 Text(stringResource(label))
+                if (status.queued && status.notificationsAllowed) {
+                    Text(
+                        stringResource(
+                            R.string.exam_reminder_card_time,
+                            status.time.local.toLocalDate().displayDate(),
+                            status.time.local.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                            status.time.zone.id,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (reminderAction != null) {
                 val label = stringResource(R.string.exam_reminder_named, exam.title)
@@ -318,6 +350,8 @@ private fun ExamEditor(
                         label = { Text(stringResource(R.string.exams_exam_title)) },
                     )
                     Text(draft.date?.displayDate() ?: stringResource(R.string.exams_date_tbd))
+                    if (draft.date == null) Text(stringResource(R.string.exams_add_date_later),
+                        style = MaterialTheme.typography.bodySmall)
                     TextButton(enabled = !draft.saving, onClick = { picker = EditorPicker.DATE }) {
                         Text(stringResource(R.string.exams_choose_date))
                     }

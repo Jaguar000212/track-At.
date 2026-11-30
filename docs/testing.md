@@ -695,3 +695,9 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 - Add a task due yesterday, today, and tomorrow, plus a task without a date. Open tasks show overdue, today, a future date, or no due date. Completed tasks retain their date but never appear overdue.
 - Check a step and return to Board. The card's completed/total step count updates without changing whether the whole task is done. Pinning and editing do not change the count.
 - Open Quick Pin from the widget and cancel: no task or save receipt. Open it again and save: one undated Board task and a dismissible **Task saved to Board** receipt. A failed save must not show the receipt or close the draft.
+
+### Exam dates and reminder presets
+
+- Save an exam with only a title; verify **Date TBD**, no permission prompt, and no reminder action until a date is set. Check today, future, undated, and past labels across the local date boundary. Historical exams stay editable.
+- On an upcoming dated exam, review **Day before** (18:00) and **Morning of** (08:00) in the shown time zone. Neither preset schedules on selection. Check the exact reviewed time and zone; a past time must not enable. Verify a custom selection still works.
+- Save a reminder only after explicit confirmation. Confirm the card displays the queued local time only when notifications are allowed and work is queued; denial must not look scheduled. Editing an exam date requires fresh reminder consent. Check approximate delivery on a device separately.
