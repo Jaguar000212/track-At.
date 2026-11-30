@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.ui.components.PlannerEditorGuide
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.backend.entities.BoardItem
@@ -337,6 +338,10 @@ private fun BoardEditorDialog(
                     if (initial.titleOnly) {
                         LaunchedEffect(Unit) { titleFocus.requestFocus() }
                     } else {
+                        if (dueDate == null) PlannerEditorGuide(
+                            stringResource(R.string.planner_editor_optional),
+                            stringResource(R.string.planner_editor_task_hint),
+                        )
                         Text(dueDate?.let { stringResource(R.string.board_due_display, it.displayDate()) }
                             ?: stringResource(R.string.board_no_due))
                         TextButton(enabled = !saving, onClick = { showDatePicker = true }) {

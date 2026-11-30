@@ -58,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.ui.components.PlannerEditorGuide
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.backend.entities.Exam
@@ -350,8 +351,10 @@ private fun ExamEditor(
                         label = { Text(stringResource(R.string.exams_exam_title)) },
                     )
                     Text(draft.date?.displayDate() ?: stringResource(R.string.exams_date_tbd))
-                    if (draft.date == null) Text(stringResource(R.string.exams_add_date_later),
-                        style = MaterialTheme.typography.bodySmall)
+                    if (draft.date == null) PlannerEditorGuide(
+                        stringResource(R.string.planner_editor_optional),
+                        stringResource(R.string.exams_add_date_later),
+                    )
                     TextButton(enabled = !draft.saving, onClick = { picker = EditorPicker.DATE }) {
                         Text(stringResource(R.string.exams_choose_date))
                     }

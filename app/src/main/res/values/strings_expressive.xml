@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="planner_editor_optional">Optional details</string>
+    <string name="planner_editor_task_hint">A title is enough to save. You can add a due date later.</string>
+    <string name="day_view_load_failed">Could not load this day. Try again.</string>
+    <string name="day_view_add_extra">Add extra class</string>
+    <string name="day_view_choose_subject">Choose a subject</string>
+    <string name="day_view_subject">Subject</string>
+    <string name="day_view_no_subjects">No subjects available</string>
+    <string name="day_view_extra_title">Log an extra class</string>
+</resources>
