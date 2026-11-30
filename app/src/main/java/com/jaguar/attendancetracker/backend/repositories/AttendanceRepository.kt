@@ -22,6 +22,13 @@ class AttendanceRepository @Inject constructor(
     suspend fun addAttendance(record: AttendanceRecord): Boolean =
         attendanceRecordDao.insertOperational(record)
 
+    suspend fun applyBulkMark(
+        date: LocalDate,
+        target: AttendanceStatus,
+        replaceExisting: Boolean,
+        expected: Set<AttendanceRecord>,
+    ): Boolean = attendanceRecordDao.applyBulkMark(date, target, replaceExisting, expected)
+
     private suspend fun updateSubjectStats(subjectId: UUID) {
         val total = attendanceRecordDao.countTotalClasses(subjectId)
         val attended = attendanceRecordDao.countAttendedClasses(subjectId)

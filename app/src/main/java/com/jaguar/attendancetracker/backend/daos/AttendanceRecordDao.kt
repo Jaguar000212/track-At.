@@ -9,7 +9,9 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
+import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
+import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.util.UUID
@@ -39,6 +41,37 @@ interface AttendanceRecordDao {
         val session = record.sessionId
         if (!extra && session != null && hasMaterializedSession(record.date, session)) return false
         insert(record)
+        return true
+    }
+
+    @Query("UPDATE AttendanceRecords SET status = :status WHERE id = :id")
+    suspend fun updateBulkStatus(id: UUID, status: AttendanceStatus)
+
+    @Query("""
+        UPDATE Subjects
+        SET totalClasses = (SELECT COUNT(*) FROM AttendanceRecords WHERE subjectId = :id AND status IN ('PRESENT', 'ABSENT')),
+            attendedClasses = (SELECT COUNT(*) FROM AttendanceRecords WHERE subjectId = :id AND status = 'PRESENT')
+        WHERE id = :id
+    """)
+    suspend fun refreshBulkSubjectCounts(id: UUID)
+
+    /** Recheck the preview inside the same write transaction; never apply a partial batch. */
+    @Transaction
+    suspend fun applyBulkMark(
+        date: LocalDate,
+        target: AttendanceStatus,
+        replaceExisting: Boolean,
+        expected: Set<AttendanceRecord>,
+    ): Boolean {
+        if (expected.isEmpty()) return false
+        val current = bulkAttendanceTargets(getByDate(date), target, replaceExisting)
+        if (current != expected) return false
+        val subjects = current.map { it.subjectId }.toSet()
+        for (id in subjects) {
+            if (!isOperationalSubjectEligible(id, requireOngoing = false)) return false
+        }
+        current.forEach { updateBulkStatus(it.id, target) }
+        subjects.forEach { refreshBulkSubjectCounts(it) }
         return true
     }
 
