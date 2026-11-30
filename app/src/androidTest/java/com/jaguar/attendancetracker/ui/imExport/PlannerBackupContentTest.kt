@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jaguar.attendancetracker.R
 import org.junit.Assert.assertEquals
@@ -60,5 +61,39 @@ class PlannerBackupContentTest {
         compose.onNodeWithText(apply).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.planner_backup_no_exam_section)).assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.planner_backup_no_board_details)).assertIsDisplayed()
+    }
+
+    @Test fun restoreReceiptShowsConfirmedCountsAndNoChangeSeparately() {
+        val applied = PlannerBackupState.Receipt(
+            applied = true,
+            counts = listOf(PlannerBackupCounts(R.string.exams_title, 2, 3, 1, 2)),
+            blockedReasons = mapOf(
+                PlannerMergeBlockReason.SESSION_CONFLICT to 1,
+                PlannerMergeBlockReason.SESSION_BLOCKED to 1,
+            ),
+            subjectsRecounted = 1,
+        )
+        val state = mutableStateOf<PlannerBackupState>(applied)
+        var opens = 0
+        compose.setContent {
+            MaterialTheme {
+                PlannerBackupContent(state.value, save = {}, open = { opens++ }, discard = {}, apply = {})
+            }
+        }
+        val r = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        compose.onNodeWithText(r.getString(R.string.planner_receipt_complete)).assertIsDisplayed()
+        val appliedTotals = r.getString(R.string.planner_receipt_totals, 2, 3, 1, 2)
+        compose.onNodeWithText(appliedTotals).performScrollTo().assertIsDisplayed()
+        val reason = r.getString(R.string.planner_receipt_reason, r.getString(R.string.planner_block_timetable), 2)
+        compose.onNodeWithText(reason).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = applied.copy(applied = false, counts = applied.counts.map { it.copy(insert = 0) },
+                subjectsRecounted = 0)
+        }
+        compose.onNodeWithText(r.getString(R.string.planner_receipt_unchanged)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(appliedTotals).assertDoesNotExist()
+        compose.onNodeWithText(r.getString(R.string.planner_receipt_totals, 0, 3, 1, 2)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(r.getString(R.string.planner_backup_open)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, opens) }
     }
 }

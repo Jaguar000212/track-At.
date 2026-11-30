@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,7 +66,7 @@ internal fun PlannerBackupScreen(viewModel: PlannerBackupViewModel = hiltViewMod
             choose(PlannerPicker.CREATE) { create.launch("track-at-planner-${LocalDate.now()}.json") }
         },
         open = { choose(PlannerPicker.OPEN) { open.launch(arrayOf("*/*")) } },
-        discard = viewModel::discardPreview,
+        discard = viewModel::dismissReview,
         apply = viewModel::apply,
     )
 }
@@ -78,7 +79,7 @@ internal fun PlannerBackupContent(
     discard: () -> Unit,
     apply: () -> Unit,
 ) {
-    val ready = state is PlannerBackupState.Idle || state is PlannerBackupState.Notice
+    val ready = state.acceptsPicker()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
@@ -90,7 +91,9 @@ internal fun PlannerBackupContent(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() },
             )
+            if (state is PlannerBackupState.Receipt) RestoreReceipt(state)
             Text(stringResource(R.string.planner_backup_scope))
+            Text(stringResource(R.string.planner_backup_not_transfer))
             Text(stringResource(R.string.planner_backup_privacy))
             Text(stringResource(R.string.planner_backup_v3_compatibility))
             Button(onClick = save, enabled = ready, modifier = Modifier.fillMaxWidth()) {
@@ -117,7 +120,7 @@ internal fun PlannerBackupContent(
     }
 
     if (state is PlannerBackupState.Review) {
-        val canApply = state.counts.any { it.insert > 0 }
+        val canApply = state.canApply
         AlertDialog(
             onDismissRequest = discard,
             title = { Text(stringResource(R.string.planner_backup_preview)) },
@@ -138,6 +141,7 @@ internal fun PlannerBackupContent(
                     if (!state.includesBoardDetails) Text(stringResource(R.string.planner_backup_no_board_details))
                     if (state.counts.any { it.blocked > 0 }) {
                         Text(stringResource(R.string.planner_backup_block_explanation))
+                        RestoreBlockReasons(state.blockedReasons)
                     }
                     if (!canApply) Text(stringResource(R.string.planner_backup_no_changes))
                 }
@@ -157,5 +161,52 @@ internal fun PlannerBackupContent(
                 }
             },
         )
+    }
+}
+
+
+@Composable
+private fun RestoreReceipt(state: PlannerBackupState.Receipt) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                stringResource(if (state.applied) R.string.planner_receipt_complete else R.string.planner_receipt_unchanged),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+            )
+            Text(stringResource(
+                R.string.planner_receipt_totals,
+                state.counts.sumOf { it.insert },
+                state.counts.sumOf { it.identical },
+                state.counts.sumOf { it.conflict },
+                state.counts.sumOf { it.blocked },
+            ))
+            state.counts.filter { it.insert > 0 }.forEach {
+                Text(stringResource(R.string.planner_receipt_category, stringResource(it.label), it.insert))
+            }
+            if (state.subjectsRecounted > 0) {
+                Text(stringResource(R.string.planner_receipt_recount, state.subjectsRecounted))
+            }
+            RestoreBlockReasons(state.blockedReasons)
+        }
+    }
+}
+
+@Composable
+private fun RestoreBlockReasons(reasons: Map<PlannerMergeBlockReason, Int>) {
+    val byLabel = reasons.entries.groupingBy { (reason, _) ->
+        when (reason) {
+            PlannerMergeBlockReason.BOARD_PARENT_CONFLICT -> R.string.planner_block_board
+            PlannerMergeBlockReason.SEMESTER_CONFLICT -> R.string.planner_block_semester
+            PlannerMergeBlockReason.SUBJECT_CONFLICT, PlannerMergeBlockReason.SUBJECT_BLOCKED -> R.string.planner_block_subject
+            PlannerMergeBlockReason.SESSION_CONFLICT, PlannerMergeBlockReason.SESSION_BLOCKED -> R.string.planner_block_timetable
+            PlannerMergeBlockReason.SESSION_SUBJECT_MISMATCH, PlannerMergeBlockReason.WOULD_MISLINK_LOCAL_ATTENDANCE ->
+                R.string.planner_block_link
+            PlannerMergeBlockReason.INCONSISTENT_LOCAL_TOTALS -> R.string.planner_block_local_totals
+            PlannerMergeBlockReason.INCONSISTENT_INCOMING_TOTALS -> R.string.planner_block_file_totals
+        }
+    }.fold(0) { total, item -> total + item.value }
+    byLabel.forEach { (label, count) ->
+        Text(stringResource(R.string.planner_receipt_reason, stringResource(label), count))
     }
 }
