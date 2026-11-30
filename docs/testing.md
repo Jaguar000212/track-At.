@@ -675,3 +675,10 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 - Tap **Log a class**. With no subjects, go to the dashboard, create a semester if necessary and a
   subject, then press Back. The manual-entry dialog should remain on the selected date. Verify no
   timetable slot is required, and cancellation does not create a manual record.
+
+### Day View bulk attendance
+
+1. On one day, create a mix of unmarked, marked, and cancelled classes, including an extra. Open **Mark present** or **Mark absent**. Check the displayed date and change count; go back and verify nothing changed.
+2. Reopen and apply with the default unchecked option. Only unmarked classes change. Reopen with **Also replace existing marks** checked and verify the count expands to opposite marks, but cancelled classes are unchanged.
+3. Open **Cancel regular classes** with a mix of unmarked regular and extra classes. Only unmarked regular classes are included. Applying never removes an extra or changes a marked class. Spot-check attendance counts immediately and after reopening the app.
+4. If another change makes the reviewed set stale, verify the entire batch is rejected, with no partial marks or count updates. The focused Room fixtures cover stale/wrong-date previews and archived subjects.

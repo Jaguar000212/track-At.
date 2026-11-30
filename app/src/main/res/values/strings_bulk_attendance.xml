@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_mark_present">Mark present</string>
+    <string name="bulk_mark_absent">Mark absent</string>
+    <string name="bulk_cancel_regular">Cancel regular classes</string>
+    <string name="bulk_cancel_scope">Only unmarked regular classes will be cancelled. Extra classes are kept.</string>
+    <string name="bulk_unmarked_scope">Only unmarked classes will change.</string>
+    <string name="bulk_replace_scope">Unmarked classes and existing present or absent marks can change. Cancelled classes are kept.</string>
+    <string name="bulk_replace_option">Also replace existing marks</string>
+    <string name="bulk_apply">Apply changes</string>
+    <string name="bulk_go_back">Go back</string>
+    <string name="bulk_result_title">Bulk attendance</string>
+    <string name="bulk_stale">Attendance or subject availability changed. Nothing was updated. Review the day and try again.</string>
+    <string name="bulk_failed">Could not update attendance. Nothing was changed.</string>
+    <plurals name="bulk_review">
+        <item quantity="one">%1$d class will change on %2$s.</item>
+        <item quantity="other">%1$d classes will change on %2$s.</item>
+    </plurals>
+    <plurals name="bulk_updated">
+        <item quantity="one">Updated %d class.</item>
+        <item quantity="other">Updated %d classes.</item>
+    </plurals>
+</resources>

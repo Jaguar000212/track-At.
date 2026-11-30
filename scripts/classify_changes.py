@@ -51,6 +51,8 @@ def migration_changes(paths):
                            main + "daos/SubjectDao.kt",
                            main + "repositories/ScheduleRepository.kt",
                            main + "repositories/AttendanceRepository.kt",
+                           main + "repositories/BulkAttendance.kt",
+                           "app/src/androidTest/java/com/jaguar/attendancetracker/ui/dayView/BulkAttendanceTest.kt",
                            "app/src/main/java/com/jaguar/attendancetracker/ui/dashboard/DashboardViewModel.kt",
                            "app/src/main/java/com/jaguar/attendancetracker/ui/components/SubjectCard.kt",
                            "app/src/main/java/com/jaguar/attendancetracker/ui/dayView/DayViewModel.kt",

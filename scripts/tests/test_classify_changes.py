@@ -57,6 +57,15 @@ class ClassifierTest(unittest.TestCase):
                      "ui/dashboard/DashboardViewModel.kt", "ui/components/SubjectCard.kt", "ui/dayView/DayViewModel.kt"):
             self.assertTrue(module.migration_changes([prefix + path]), path)
 
+    def test_bulk_attendance_keeps_targeted_room_coverage(self):
+        for source, path in (
+            ("main", "backend/repositories/BulkAttendance.kt"),
+            ("androidTest", "ui/dayView/BulkAttendanceTest.kt"),
+        ):
+            self.assertTrue(module.migration_changes([
+                f"app/src/{source}/java/com/jaguar/attendancetracker/{path}"
+            ]), path)
+
     def test_rename_reports_both_paths(self):
         import os
         old = os.getcwd()

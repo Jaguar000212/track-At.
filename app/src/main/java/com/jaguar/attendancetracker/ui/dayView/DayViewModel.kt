@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
 import com.jaguar.attendancetracker.backend.entities.Subject
+import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +67,42 @@ class DayViewModel @Inject constructor(
 
     fun dismissExtraRejected() { _extraRejected.value = false }
 
+    private val _bulkInProgress = MutableStateFlow(false)
+    val bulkInProgress: StateFlow<Boolean> = _bulkInProgress
+    private val _bulkResult = MutableStateFlow<BulkResult?>(null)
+    val bulkResult: StateFlow<BulkResult?> = _bulkResult
+
+    fun dismissBulkResult() { _bulkResult.value = null }
+
+    internal fun applyBulkMark(
+        date: LocalDate,
+        target: AttendanceStatus,
+        replaceExisting: Boolean,
+        expected: Set<AttendanceRecord>,
+    ) {
+        if (_bulkInProgress.value || expected.isEmpty()) return
+        if (_currentDate.value != date) {
+            _bulkResult.value = BulkResult.Unavailable
+            return
+        }
+        _bulkInProgress.value = true
+        viewModelScope.launch {
+            try {
+                _bulkResult.value = if (attendanceRepo.applyBulkMark(date, target, replaceExisting, expected)) {
+                    BulkResult.Applied(expected.size)
+                } else {
+                    BulkResult.Unavailable
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _bulkResult.value = BulkResult.Failed
+            } finally {
+                _bulkInProgress.value = false
+            }
+        }
+    }
+
     fun markPresent(record: AttendanceWithSubject) {
         viewModelScope.launch { attendanceRepo.markPresent(record) }
     }
@@ -82,6 +120,12 @@ class DayViewModel @Inject constructor(
             if (!attendanceRepo.addAttendance(record)) _extraRejected.value = true
         }
     }
+}
+
+sealed interface BulkResult {
+    data class Applied(val count: Int) : BulkResult
+    data object Unavailable : BulkResult
+    data object Failed : BulkResult
 }
 
 internal suspend fun ensureOperationalAttendanceForDate(
