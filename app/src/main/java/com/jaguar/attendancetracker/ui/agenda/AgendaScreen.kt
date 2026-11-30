@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,14 +44,14 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 @Composable
-internal fun AgendaScreen(onBack: () -> Unit, viewModel: AgendaViewModel = hiltViewModel()) {
+internal fun AgendaScreen(onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit, viewModel: AgendaViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AgendaContent(state, LocalDate.now(), onBack)
+    AgendaContent(state, LocalDate.now(), onBack, onOpenItem)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> Unit) {
+internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit = {}) {
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     val selected = LocalDate.ofEpochDay(selectedEpoch)
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
@@ -84,14 +85,20 @@ internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> U
                     days.forEach { day ->
                         val label = if (day == today) stringResource(R.string.agenda_today_date, full.format(day))
                             else full.format(day)
+                        val count = (state as? AgendaState.Ready)?.entries?.dated?.get(day)?.size ?: 0
+                        val description = if (count == 0) label else pluralStringResource(
+                            R.plurals.agenda_day_item_description, count, label, count,
+                        )
                         FilterChip(
                             selected = day == selected,
                             onClick = { selectedEpoch = day.toEpochDay() },
-                            modifier = Modifier.testTag("agenda-day-$day").semantics { contentDescription = label },
+                            modifier = Modifier.testTag("agenda-day-$day").semantics { contentDescription = description },
                             label = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale))
                                     Text(dayNumber.format(day))
+                                    if (count > 0) Text(stringResource(R.string.agenda_day_item_count, count),
+                                        style = MaterialTheme.typography.labelSmall)
                                     if (day == today) Text(stringResource(R.string.agenda_today_short), style = MaterialTheme.typography.labelSmall)
                                 }
                             },
@@ -106,13 +113,13 @@ internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> U
                     item { AgendaHeading(full.format(selected)) }
                     val dated = state.entries.dated[selected].orEmpty()
                     if (dated.isEmpty()) item { Text(stringResource(R.string.agenda_day_empty)) }
-                    items(dated, key = { it.key }) { AgendaRow(it) }
+                    items(dated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
                     if (state.entries.undated.isNotEmpty()) {
                         item {
                             AgendaHeading(stringResource(R.string.agenda_undated))
                             Text(stringResource(R.string.agenda_undated_description))
                         }
-                        items(state.entries.undated, key = { it.key }) { AgendaRow(it) }
+                        items(state.entries.undated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
                     }
                 }
             }
@@ -126,8 +133,8 @@ private fun AgendaHeading(title: String) {
 }
 
 @Composable
-private fun AgendaRow(item: AgendaItem) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+private fun AgendaRow(item: AgendaItem, open: () -> Unit) {
+    Surface(onClick = open, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text(stringResource(if (item.kind == AgendaKind.TASK) R.string.agenda_task else R.string.agenda_exam),
                 style = MaterialTheme.typography.labelMedium)

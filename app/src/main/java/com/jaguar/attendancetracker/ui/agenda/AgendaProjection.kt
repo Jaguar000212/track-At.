@@ -5,10 +5,13 @@ import com.jaguar.attendancetracker.backend.entities.Exam
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
+import java.util.UUID
 
 internal enum class AgendaKind { TASK, EXAM }
 
-internal data class AgendaItem(val key: String, val title: String, val kind: AgendaKind, val date: LocalDate?)
+internal data class AgendaItem(val id: UUID, val title: String, val kind: AgendaKind, val date: LocalDate?) {
+    val key: String get() = if (kind == AgendaKind.TASK) "task-$id" else "exam-$id"
+}
 
 internal data class AgendaEntries(
     val dated: Map<LocalDate, List<AgendaItem>>,
@@ -17,8 +20,8 @@ internal data class AgendaEntries(
 
 internal fun projectAgenda(tasks: List<BoardItem>, exams: List<Exam>): AgendaEntries {
     val items = (
-        tasks.filterNot { it.isDone }.map { AgendaItem("task-${it.id}", it.title, AgendaKind.TASK, it.dueDate) } +
-            exams.map { AgendaItem("exam-${it.id}", it.title, AgendaKind.EXAM, it.date) }
+        tasks.filterNot { it.isDone }.map { AgendaItem(it.id, it.title, AgendaKind.TASK, it.dueDate) } +
+            exams.map { AgendaItem(it.id, it.title, AgendaKind.EXAM, it.date) }
         ).sortedWith(compareBy(AgendaItem::kind, AgendaItem::title, AgendaItem::key))
     return AgendaEntries(items.filter { it.date != null }.groupBy { requireNotNull(it.date) }, items.filter { it.date == null })
 }

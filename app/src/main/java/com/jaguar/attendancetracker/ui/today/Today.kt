@@ -46,11 +46,14 @@ internal fun Today(
     openInsights: () -> Unit,
     openAgenda: () -> Unit,
     openBoard: () -> Unit,
+    addTask: () -> Unit,
+    addExam: () -> Unit,
+    logClass: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val planning by viewModel.planning.collectAsStateWithLifecycle()
-    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda, planning, openBoard)
+    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda, planning, openBoard, addTask, addExam, logClass)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,6 +68,9 @@ internal fun TodayContent(
     openAgenda: () -> Unit,
     planning: TodayPlanning = TodayPlanning.Loading,
     openBoard: () -> Unit = {},
+    addTask: () -> Unit = {},
+    addExam: () -> Unit = {},
+    logClass: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -141,6 +147,16 @@ internal fun TodayContent(
             if (planning is TodayPlanning.Unavailable && planning.date == state.date) item {
                 Text(stringResource(R.string.today_brief_planner_unavailable),
                     color = MaterialTheme.colorScheme.error)
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TodayHeading(stringResource(R.string.today_quick_add))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = addTask) { Text(stringResource(R.string.board_add)) }
+                        OutlinedButton(onClick = addExam) { Text(stringResource(R.string.exams_add)) }
+                        OutlinedButton(onClick = logClass) { Text(stringResource(R.string.today_log_class)) }
+                    }
+                }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -58,6 +58,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
+import com.jaguar.attendancetracker.navigation.PlannerEntryRequest
 
 private data class BoardEditor(
     val id: UUID? = null, val title: String = "", val dueDate: LocalDate? = null, val titleOnly: Boolean = false,
@@ -67,6 +68,8 @@ private data class BoardEditor(
 internal fun BoardScreen(
     quickCapture: Boolean = false,
     onQuickCaptureHandled: () -> Unit = {},
+    entryRequest: PlannerEntryRequest? = null,
+    onEntryHandled: () -> Unit = {},
     viewModel: BoardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -74,7 +77,7 @@ internal fun BoardScreen(
         BoardPortabilityActions(viewModel::setPinned, viewModel::observeChecklist,
             viewModel::saveChecklist, viewModel::setChecklistDone)
     }
-    BoardContent(state, viewModel::save, viewModel::setDone, quickCapture, onQuickCaptureHandled, portable)
+    BoardContent(state, viewModel::save, viewModel::setDone, quickCapture, onQuickCaptureHandled, portable, entryRequest, onEntryHandled)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -86,6 +89,8 @@ internal fun BoardContent(
     quickCapture: Boolean = false,
     onQuickCaptureHandled: () -> Unit = {},
     portability: BoardPortabilityActions? = null,
+    entryRequest: PlannerEntryRequest? = null,
+    onEntryHandled: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var showDone by rememberSaveable { mutableStateOf(false) }
@@ -94,6 +99,18 @@ internal fun BoardContent(
     var changing by remember { mutableStateOf<UUID?>(null) }
     var checklistParent by remember { mutableStateOf<UUID?>(null) }
     val loading = state is BoardState.Loading
+    LaunchedEffect(entryRequest, loading) {
+        if (entryRequest == null || loading) return@LaunchedEffect
+        if (state is BoardState.Ready && editor == null && checklistParent == null) {
+            val id = entryRequest.itemId
+            val task = state.items.firstOrNull { it.id == id }
+            if (id == null || task != null) {
+                showDone = false
+                editor = if (task == null) BoardEditor() else BoardEditor(task.id, task.title, task.dueDate)
+            }
+        }
+        onEntryHandled()
+    }
     LaunchedEffect(quickCapture, loading) {
         if (quickCapture && !loading) {
             if (editor == null && checklistParent == null && state is BoardState.Ready) {

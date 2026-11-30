@@ -663,3 +663,15 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
    shortcuts. Mark the class and return. Today must not itself create or edit attendance or Planner data.
 4. Check text expansion and accessibility headings, including narrow screens and large fonts. Use
    synthetic titles for any screenshots. The Campus Brief widget remains count-only.
+
+### Today Quick Add and weekly overview
+
+- Start without a timetable. Add a task and an undated exam from Today. Cancel either editor and
+  verify no row was written. Add a due date for the task, leave the exam undated, and verify both
+  are reachable in the weekly overview. A day count only includes saved dated items.
+- Tap a dated item and an undated exam in the overview. Confirm the existing item opens, not a new
+  draft. Back returns to the same selected week. Visit a destination again to check the action does
+  not replay. Verify Quick Pin still opens its title-only editor without replacing an existing draft.
+- Tap **Log a class**. With no subjects, go to the dashboard, create a semester if necessary and a
+  subject, then press Back. The manual-entry dialog should remain on the selected date. Verify no
+  timetable slot is required, and cancellation does not create a manual record.

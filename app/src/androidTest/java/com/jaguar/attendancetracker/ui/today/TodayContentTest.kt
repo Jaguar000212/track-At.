@@ -79,7 +79,10 @@ class TodayContentTest {
                 BoardItem(title = "This is complete", dueDate = today, isDone = true)),
             listOf(Exam(title = "Exam without date"), Exam(title = "Tomorrow’s exam", date = tomorrow)),
         )
-        compose.setContent { UITheme { AgendaContent(AgendaState.Ready(agenda), today, onBack = {}) } }
+        var opened: String? = null
+        compose.setContent { UITheme {
+            AgendaContent(AgendaState.Ready(agenda), today, onBack = {}, onOpenItem = { opened = it.title })
+        } }
         val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val list = compose.onNodeWithTag("agenda-list")
         list.performScrollToNode(hasText("Read chapter"))
@@ -90,7 +93,8 @@ class TodayContentTest {
         list.performScrollToNode(androidx.compose.ui.test.hasTestTag("agenda-day-$tomorrow"))
         compose.onNodeWithTag("agenda-day-$tomorrow").performClick().assertIsSelected()
         list.performScrollToNode(hasText("Tomorrow’s exam"))
-        compose.onNodeWithText("Tomorrow’s exam").assertIsDisplayed()
+        compose.onNodeWithText("Tomorrow’s exam").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("Tomorrow’s exam", opened) }
         list.performScrollToNode(hasText(resources.getString(R.string.agenda_next_week)))
         compose.onNodeWithText(resources.getString(R.string.agenda_next_week)).performClick()
         list.performScrollToNode(hasText(resources.getString(R.string.agenda_day_empty)))
@@ -158,5 +162,25 @@ class TodayContentTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test fun todayQuickAddOffersTaskExamAndManualClassWithoutTimetable() {
+        var task = 0
+        var exam = 0
+        var manual = 0
+        compose.setContent { UITheme {
+            TodayContent(TodayState.Ready(LocalDate.of(2026, 11, 20), emptyList(), emptyList()),
+                openDayView = {}, openDashboard = {}, openExams = {}, openLeave = {},
+                openInsights = {}, openAgenda = {}, addTask = { task++ },
+                addExam = { exam++ }, logClass = { manual++ })
+        } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val list = compose.onNodeWithTag("today-list")
+        for (id in listOf(R.string.board_add, R.string.exams_add, R.string.today_log_class)) {
+            val title = context.getString(id)
+            list.performScrollToNode(hasText(title))
+            compose.onNodeWithText(title).performClick()
+        }
+        compose.runOnIdle { assertEquals(listOf(1, 1, 1), listOf(task, exam, manual)) }
     }
 }
