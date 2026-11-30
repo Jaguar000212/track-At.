@@ -651,3 +651,15 @@ add a new slot before expecting automatic attendance.
 
 The existing selective API 29 job includes a Room regression for retention, stale-write guards
 and reactivation, plus a Compose confirmation regression. No new CI workflow or release is needed.
+
+## UI audit follow-up: Today daily brief
+
+1. On a fresh profile, confirm Record attendance and the subject dashboard still work with no timetable.
+   Nothing should look overdue if the Board and Exams are empty.
+2. Add a completed task, an undated task, an overdue open task, a past exam, an undated exam and an
+   upcoming dated exam. Today surfaces only the oldest open due task and the earliest upcoming dated
+   exam; the full Planner surfaces keep the other data. Completing that task removes it from the brief.
+3. Add an unmarked class, open Today, and verify the brief shows a class to mark ahead of planning
+   shortcuts. Mark the class and return. Today must not itself create or edit attendance or Planner data.
+4. Check text expansion and accessibility headings, including narrow screens and large fonts. Use
+   synthetic titles for any screenshots. The Campus Brief widget remains count-only.

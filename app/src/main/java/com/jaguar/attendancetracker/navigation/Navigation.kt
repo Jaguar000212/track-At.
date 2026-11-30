@@ -69,6 +69,7 @@ fun Navigation(
         }) {
         composable(Destinations.TODAY.route) {
             Today(
+                openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
                 openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
                 openDayView = {
                     // The Today shortcut opens today's date rather than restoring a historical tab.

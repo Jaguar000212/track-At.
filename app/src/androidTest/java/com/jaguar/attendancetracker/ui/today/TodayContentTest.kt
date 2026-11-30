@@ -9,6 +9,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.room.Room
+import com.jaguar.attendancetracker.backend.AttendanceDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.BoardItem
 import com.jaguar.attendancetracker.backend.entities.Exam
@@ -94,5 +98,65 @@ class TodayContentTest {
         list.performScrollToNode(hasText(resources.getString(R.string.agenda_jump_today)))
         compose.onNodeWithText(resources.getString(R.string.agenda_jump_today)).performClick()
         compose.onNodeWithTag("agenda-day-$today").assertIsSelected()
+    }
+
+    @Test
+    fun dailyBriefLinksToDueTaskAndExamWithoutTimetable() {
+        val today = LocalDate.of(2026, 11, 20)
+        val task = BoardItem(title = "Return book", dueDate = today.minusDays(1))
+        val exam = Exam(title = "Physics quiz", date = today.plusDays(2))
+        var boardOpens = 0
+        var examOpens = 0
+        compose.setContent {
+            UITheme {
+                TodayContent(
+                    TodayState.Ready(today, emptyList(), emptyList()),
+                    openDayView = {}, openDashboard = {}, openExams = { examOpens++ },
+                    openLeave = {}, openInsights = {}, openAgenda = {}, openBoard = { boardOpens++ },
+                    planning = TodayPlanning.Ready(today, task, exam),
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val list = compose.onNodeWithTag("today-list")
+        list.performScrollToNode(hasText(task.title))
+        compose.onNodeWithText(task.title).assertIsDisplayed()
+        val boardAction = context.getString(R.string.today_brief_open_board)
+        list.performScrollToNode(hasText(boardAction))
+        compose.onNodeWithText(boardAction).performClick()
+        list.performScrollToNode(hasText(exam.title))
+        compose.onNodeWithText(exam.title).assertIsDisplayed()
+        val examAction = context.getString(R.string.today_brief_open_exams)
+        list.performScrollToNode(hasText(examAction))
+        compose.onNodeWithText(examAction).performClick()
+        compose.runOnIdle {
+            assertEquals(1, boardOpens)
+            assertEquals(1, examOpens)
+        }
+    }
+
+    @Test
+    fun dailyBriefReadsOnlyOpenDueTasksAndUpcomingDatedExams() = runBlocking {
+        val today = LocalDate.of(2026, 11, 20)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val taskDao = db.boardItemDao()
+            val examDao = db.examDao()
+            assertEquals(null, taskDao.observeDueTask(today).first())
+            assertEquals(null, examDao.observeUpcomingExam(today).first())
+            val overdue = BoardItem(title = "Open overdue", dueDate = today.minusDays(1))
+            val next = Exam(title = "Next", date = today)
+            listOf(overdue, BoardItem(title = "Undated"), BoardItem(title = "Future", dueDate = today.plusDays(1)),
+                BoardItem(title = "Done", dueDate = today.minusDays(2), isDone = true)).forEach { taskDao.insert(it) }
+            listOf(next, Exam(title = "Undated"), Exam(title = "Past", date = today.minusDays(1)),
+                Exam(title = "Later", date = today.plusDays(1))).forEach { examDao.insert(it) }
+            assertEquals(overdue, taskDao.observeDueTask(today).first())
+            assertEquals(next, examDao.observeUpcomingExam(today).first())
+            taskDao.setDone(overdue.id, true)
+            assertEquals(null, taskDao.observeDueTask(today).first())
+        } finally {
+            db.close()
+        }
     }
 }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -30,6 +33,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -41,12 +45,15 @@ internal fun Today(
     openLeave: () -> Unit,
     openInsights: () -> Unit,
     openAgenda: () -> Unit,
+    openBoard: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda)
+    val planning by viewModel.planning.collectAsStateWithLifecycle()
+    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda, planning, openBoard)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TodayContent(
     state: TodayState,
@@ -56,6 +63,8 @@ internal fun TodayContent(
     openLeave: () -> Unit,
     openInsights: () -> Unit,
     openAgenda: () -> Unit,
+    planning: TodayPlanning = TodayPlanning.Loading,
+    openBoard: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -96,29 +105,52 @@ internal fun TodayContent(
                     }
                 }
             }
-            item {
-                Button(onClick = openDayView, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.today_open_day_view))
+            val daily = (planning as? TodayPlanning.Ready)?.takeIf { it.date == state.date }
+            val attendanceFocus = (state as? TodayState.Ready)?.attendanceFocus
+            if (attendanceFocus != null || daily?.dueTask != null || daily?.nextExam != null) {
+                item { TodayHeading(stringResource(R.string.today_brief_heading)) }
+            }
+            if (attendanceFocus != null) item {
+                BriefCard(
+                    stringResource(R.string.today_brief_attendance), attendanceFocus,
+                    MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Button(onClick = openDayView) { Text(stringResource(R.string.today_open_day_view)) }
+                }
+            } else item {
+                Button(onClick = openDayView) { Text(stringResource(R.string.today_open_day_view)) }
+            }
+            daily?.dueTask?.let { task ->
+                val day = task.dueDate
+                if (day != null) item {
+                    BriefCard(
+                        stringResource(if (day < state.date) R.string.today_brief_overdue else R.string.today_brief_due,
+                            day.briefDate()), task.title, MaterialTheme.colorScheme.tertiaryContainer,
+                    ) { TextButton(onClick = openBoard) { Text(stringResource(R.string.today_brief_open_board)) } }
                 }
             }
-            item {
-                OutlinedButton(onClick = openAgenda, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.agenda_title))
+            daily?.nextExam?.let { exam ->
+                val day = exam.date
+                if (day != null) item {
+                    BriefCard(
+                        stringResource(R.string.today_brief_next_exam, day.briefDate()), exam.title,
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) { TextButton(onClick = openExams) { Text(stringResource(R.string.today_brief_open_exams)) } }
                 }
             }
-            item {
-                OutlinedButton(onClick = openExams, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.exams_title))
-                }
+            if (planning is TodayPlanning.Unavailable && planning.date == state.date) item {
+                Text(stringResource(R.string.today_brief_planner_unavailable),
+                    color = MaterialTheme.colorScheme.error)
             }
             item {
-                OutlinedButton(onClick = openLeave, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.leave_title))
-                }
-            }
-            item {
-                OutlinedButton(onClick = openInsights, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.insights_title))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TodayHeading(stringResource(R.string.today_brief_explore))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = openAgenda) { Text(stringResource(R.string.agenda_title)) }
+                        OutlinedButton(onClick = openExams) { Text(stringResource(R.string.exams_title)) }
+                        OutlinedButton(onClick = openLeave) { Text(stringResource(R.string.leave_title)) }
+                        OutlinedButton(onClick = openInsights) { Text(stringResource(R.string.insights_title)) }
+                    }
                 }
             }
             when (state) {
@@ -178,6 +210,31 @@ private fun TodayClass(name: String, status: Int) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+
+private fun LocalDate.briefDate(): String = format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
+@Composable
+private fun TodayHeading(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+}
+
+@Composable
+private fun BriefCard(
+    label: String,
+    title: String,
+    color: androidx.compose.ui.graphics.Color,
+    action: @Composable () -> Unit,
+) {
+    Surface(color = color, shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            action()
         }
     }
 }
