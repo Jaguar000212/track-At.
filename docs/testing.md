@@ -712,3 +712,9 @@ and reactivation, plus a Compose confirmation regression. No new CI workflow or 
 
 - In Leave Planner, enter 3 for an estimate of two listed classes and one unlisted class. The projection should add exactly 3 misses to counted classes, not add the two listed entries again. Leave it blank to see no projection; enter 0 for an explicit no-miss estimate. Compare the actual and projected counts and rates. No scenario writes attendance. Mismatched history or no counted attendance must not display a made-up projection.
 - In Insights, verify the inclusive eight-week saved-record window, archived-subject scope and the present/(present + absent) denominator. A week with zero present but some absent shows a real 0%; a scope with no present or absent has no rate, even if it has cancelled/unmarked rows. Ambiguous records are set aside, not included as misses. Compare with the subject card only after accounting for window and scope differences.
+
+### Planner restore receipt and attendance transfer
+
+- Open a Planner file with fresh rows, duplicates, a kept local conflict and a blocked dependent. The preview remains read-only and identifies block reasons by count. After explicit apply, confirm the receipt lists actual added categories, unchanged and skipped rows, and any recalculated attendance totals. Verify no identifiers, filenames, task names or titles are shown in the receipt.
+- Reopen the same file. Closing a no-additions review shows **Nothing changed** and zero added. Cancelling an actionable preview does not imply that it was applied. Change a retained row after opening a preview and confirm the stale outcome shows no successful receipt or additions.
+- Check the distinction between complete Planner backup and selective attendance transfer. Existing attendance transfer files and matching-record updates are unchanged. The [attendance transfer checklist](attendance-transfer-testing.md) covers provider behavior on a device.

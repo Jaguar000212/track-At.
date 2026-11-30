@@ -19,3 +19,7 @@ upsert behavior are unchanged. Use a disposable Dev install and synthetic record
 
 JVM regression: `bash ./gradlew :app:testDebugUnitTest --tests '*AttendanceBackupFilesTest'`.
 For actual picker recreation and provider behavior, run the steps on an Android device.
+
+The attendance-transfer landing screen describes selective content and warns that its import can
+update matching records. **Planner backup** is for the whole planner and uses a separate,
+keep-local restore preview and receipt.

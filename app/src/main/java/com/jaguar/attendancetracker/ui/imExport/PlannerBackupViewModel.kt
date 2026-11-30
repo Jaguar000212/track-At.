@@ -29,7 +29,18 @@ internal sealed interface PlannerBackupState {
     data class Picking(val kind: PlannerPicker) : PlannerBackupState
     data class Busy(@param:StringRes val message: Int) : PlannerBackupState
     data class Review(
-        val counts: List<PlannerBackupCounts>, val includesExams: Boolean, val includesBoardDetails: Boolean = false,
+        val counts: List<PlannerBackupCounts>,
+        val includesExams: Boolean,
+        val includesBoardDetails: Boolean = false,
+        val blockedReasons: Map<PlannerMergeBlockReason, Int> = emptyMap(),
+    ) : PlannerBackupState {
+        val canApply get() = counts.any { it.insert > 0 }
+    }
+    data class Receipt(
+        val applied: Boolean,
+        val counts: List<PlannerBackupCounts>,
+        val blockedReasons: Map<PlannerMergeBlockReason, Int>,
+        val subjectsRecounted: Int = 0,
     ) : PlannerBackupState
     data class Notice(@param:StringRes val message: Int, val isError: Boolean = false) : PlannerBackupState
 }
@@ -59,7 +70,7 @@ internal class PlannerBackupViewModel @Inject constructor(
 
     fun beginPicker(kind: PlannerPicker): Boolean {
         val current = state.value
-        if (current !is PlannerBackupState.Idle && current !is PlannerBackupState.Notice) return false
+        if (!current.acceptsPicker()) return false
         state.value = PlannerBackupState.Picking(kind)
         return true
     }
@@ -98,7 +109,7 @@ internal class PlannerBackupViewModel @Inject constructor(
                 pending = checked
                 val version = checked.version
                 state.value = PlannerBackupState.Review(checked.preview.toCounts(version), version.includesExams,
-                    version.includesBoardPortability)
+                    version.includesBoardPortability, checked.preview.blockedReasons())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: CharacterCodingException) {
@@ -153,22 +164,28 @@ internal class PlannerBackupViewModel @Inject constructor(
         }
     }
 
+    fun dismissReview() {
+        val reviewed = state.value as? PlannerBackupState.Review ?: return
+        discardPreview()
+        if (!reviewed.canApply) state.value = reviewed.receipt(applied = false)
+    }
+
     fun apply() {
         val preview = state.value as? PlannerBackupState.Review ?: return
-        if (preview.counts.none { it.insert > 0 }) return
+        if (!preview.canApply) return
         val confirmed = pending ?: return
         // Remove the handle and disable the action synchronously so multiple taps cannot apply twice.
         pending = null
         state.value = PlannerBackupState.Busy(R.string.planner_backup_applying)
         viewModelScope.launch {
             try {
-                val result = confirmed.apply()
-                val message = when (result) {
-                    PlannerRestoreResult.APPLIED -> R.string.planner_backup_applied
-                    PlannerRestoreResult.NOTHING_TO_APPLY -> R.string.planner_backup_no_changes
-                    PlannerRestoreResult.STALE_PREVIEW -> R.string.planner_backup_stale
+                state.value = when (confirmed.apply()) {
+                    PlannerRestoreResult.APPLIED ->
+                        preview.receipt(applied = true, subjectsRecounted = confirmed.preview.totalsAfterAcceptedAttendance.size)
+                    PlannerRestoreResult.NOTHING_TO_APPLY -> preview.receipt(applied = false)
+                    PlannerRestoreResult.STALE_PREVIEW ->
+                        PlannerBackupState.Notice(R.string.planner_backup_stale, isError = true)
                 }
-                state.value = PlannerBackupState.Notice(message)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -177,6 +194,26 @@ internal class PlannerBackupViewModel @Inject constructor(
         }
     }
 }
+
+internal fun PlannerBackupState.acceptsPicker() =
+    this is PlannerBackupState.Idle || this is PlannerBackupState.Notice || this is PlannerBackupState.Receipt
+
+private fun PlannerBackupState.Review.receipt(
+    applied: Boolean, subjectsRecounted: Int = 0,
+): PlannerBackupState.Receipt = PlannerBackupState.Receipt(
+    applied = applied,
+    counts = if (applied) counts else counts.map { it.copy(insert = 0) },
+    blockedReasons = blockedReasons,
+    subjectsRecounted = subjectsRecounted,
+)
+
+internal fun PlannerMergePreview.blockedReasons(): Map<PlannerMergeBlockReason, Int> =
+    sequenceOf<List<PlannerMergeRow<*>>>(semesters, subjects, schedule, attendance, board, exams, boardChecklist)
+        .flatMap { it.asSequence() }
+        .mapNotNull { it.dependency?.reason }
+        .groupingBy { it }
+        .eachCount()
+        .toSortedMap()
 
 internal fun PlannerMergePreview.toCounts(version: PlannerBackupVersion): List<PlannerBackupCounts> = buildList {
     add(semesters.counts(R.string.planner_backup_semesters))

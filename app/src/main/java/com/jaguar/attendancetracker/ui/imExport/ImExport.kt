@@ -87,6 +87,9 @@ fun ImExport(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 84.dp)
         ) {
+            Text(stringResource(R.string.attendance_transfer_scope_heading), style = AppTypography.headlineMedium)
+            Text(stringResource(R.string.attendance_transfer_scope_explanation), style = AppTypography.bodyMedium,
+                modifier = Modifier.padding(vertical = 8.dp))
             OutlinedButton(
                 onClick = openPlannerBackup,
                 enabled = canInteract,

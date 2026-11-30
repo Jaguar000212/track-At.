@@ -143,6 +143,7 @@ class PlannerMergePreviewTest {
         val staleLocal = snapshot(listOf(term), listOf(math.copy(totalClasses = 99)), preserveStoredTotals = true)
         val localMismatch = PlannerMergePlanner.preview(staleLocal, incoming)
         assertBlock(localMismatch.attendance.single(), INCONSISTENT_LOCAL_TOTALS, math.id)
+        assertEquals(mapOf(INCONSISTENT_LOCAL_TOTALS to 1), localMismatch.blockedReasons())
         assertEquals(INSERT, localMismatch.board.single().outcome)
         assertEquals(emptyMap<UUID, PlannerSubjectTotals>(), localMismatch.totalsAfterAcceptedAttendance)
 
