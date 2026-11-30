@@ -2,105 +2,101 @@ package com.jaguar.attendancetracker.ui.imExport
 
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.repositories.ImportExportRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
 import javax.inject.Inject
+
+internal data class AttendanceTransferNotice(@param:StringRes val message: Int, val isError: Boolean)
 
 @HiltViewModel
 class ImExportViewModel @Inject constructor(
     private val ieRepo: ImportExportRepository,
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
-
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
+    private val _notice = MutableStateFlow<AttendanceTransferNotice?>(null)
+    internal val notice = _notice.asStateFlow()
 
-    fun exportData(
-        uri: Uri, includeSubjects: Boolean, includeSchedule: Boolean, includeAttendance: Boolean
-    ) {
+    internal fun clearNotice() { _notice.value = null }
+    internal fun pickerFailed() { finish(R.string.attendance_backup_picker_failed, true) }
+
+    private fun finish(@StringRes message: Int, error: Boolean = false) {
+        _notice.value = AttendanceTransferNotice(message, error)
+    }
+
+    private fun transfer(block: suspend () -> Unit) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        clearNotice()
         viewModelScope.launch {
-            _isLoading.value = true
             try {
-                val backupData = withContext(Dispatchers.IO) {
-                    val semesters = if (includeSubjects) ieRepo.getAllSemesters().first() else null
-                    val subjects = if (includeSubjects) ieRepo.getAllSubjects().first() else null
-                    val schedule =
-                        if (includeSchedule) ieRepo.getAllSessionRecords().first() else null
-                    val attendance =
-                        if (includeAttendance) ieRepo.getAllAttendanceRecords().first() else null
-
-                    BackupData(
-                        semesters = semesters,
-                        subjects = subjects,
-                        schedule = schedule,
-                        attendance = attendance
-                    )
-                }
-
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        OutputStreamWriter(outputStream).use { writer ->
-                            AttendanceBackupFormat.write(backupData, writer)
-                        }
-                    }
-                }
-
-                Toast.makeText(context, "Export Successful!", Toast.LENGTH_SHORT).show()
-
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, "Export Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                block()
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
-    fun importData(uri: Uri) {
-        viewModelScope.launch {
-            _isLoading.value = true
+    fun exportData(uri: Uri, includeSubjects: Boolean, includeSchedule: Boolean, includeAttendance: Boolean) {
+        if (!includeSubjects) {
+            finish(R.string.attendance_backup_select_required, true)
+            return
+        }
+        transfer {
             try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        InputStreamReader(inputStream).use { reader ->
-                            val backupData = AttendanceBackupFormat.read(reader)
-
-                            ieRepo.upsertDataInTransaction(
-                                semesters = backupData.semesters,
-                                subjects = backupData.subjects,
-                                sessions = backupData.schedule,
-                                attendance = backupData.attendance
-                            )
-                        }
-                    }
+                    val backup = BackupData(
+                        semesters = ieRepo.getAllSemesters().first(),
+                        subjects = ieRepo.getAllSubjects().first(),
+                        schedule = if (includeSchedule) ieRepo.getAllSessionRecords().first() else null,
+                        attendance = if (includeAttendance) ieRepo.getAllAttendanceRecords().first() else null,
+                    )
+                    AttendanceBackupFiles.write(backup) { context.contentResolver.openOutputStream(uri, "wt") }
                 }
-                Toast.makeText(context, "Import Successful!", Toast.LENGTH_SHORT).show()
-            } catch (_: PlannerBackupRequiresPlannerRestore) {
-                Toast.makeText(context, R.string.planner_backup_use_planner, Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                val message = if (e.message?.contains("Constraint") == true) {
-                    "Data Error: Constraint violation."
-                } else {
-                    e.message ?: "Unknown error occurred."
-                }
-                Toast.makeText(context, "Import Failed: $message", Toast.LENGTH_LONG).show()
-            } finally {
-                _isLoading.value = false
+                finish(R.string.attendance_backup_saved)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                finish(R.string.attendance_backup_save_failed, true)
             }
+        }
+    }
+
+    fun importData(uri: Uri) = transfer {
+        val backup = try {
+            withContext(Dispatchers.IO) {
+                AttendanceBackupFiles.read { context.contentResolver.openInputStream(uri) }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: PlannerBackupRequiresPlannerRestore) {
+            finish(R.string.planner_backup_use_planner, true)
+            return@transfer
+        } catch (_: Exception) {
+            finish(R.string.attendance_backup_read_failed, true)
+            return@transfer
+        }
+
+        try {
+            ieRepo.upsertDataInTransaction(backup.semesters, backup.subjects, backup.schedule, backup.attendance)
+            finish(R.string.attendance_backup_imported)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            finish(R.string.attendance_backup_import_failed, true)
         }
     }
 }

@@ -17,15 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.ui.theme.AppTypography
@@ -47,28 +50,33 @@ fun ImExport(
     viewModel: ImExportViewModel = hiltViewModel()
 ) {
     val haptic = LocalHapticFeedback.current
-    val isLoading by viewModel.isLoading.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
 
-    var isSubjectsChecked by remember { mutableStateOf(true) }
-    var isScheduleChecked by remember { mutableStateOf(true) }
-    var isAttendanceChecked by remember { mutableStateOf(true) }
+    var isSubjectsChecked by rememberSaveable { mutableStateOf(true) }
+    var isScheduleChecked by rememberSaveable { mutableStateOf(true) }
+    var isAttendanceChecked by rememberSaveable { mutableStateOf(true) }
+    // Capture the scope before the external picker opens, not when it returns.
+    var exportScope by rememberSaveable { mutableStateOf<Int?>(null) }
+    var importPicking by rememberSaveable { mutableStateOf(false) }
+    val canInteract = !isLoading && exportScope == null && !importPicking
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            viewModel.exportData(
-                uri, isSubjectsChecked, isScheduleChecked, isAttendanceChecked
-            )
+        val scope = exportScope
+        exportScope = null
+        if (uri != null && scope != null) {
+            viewModel.exportData(uri, (scope and 1) != 0, (scope and 2) != 0, (scope and 4) != 0)
         }
     }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            viewModel.importData(uri)
-        }
+        val accepted = importPicking
+        importPicking = false
+        if (uri != null && accepted) viewModel.importData(uri)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -81,10 +89,17 @@ fun ImExport(
         ) {
             OutlinedButton(
                 onClick = openPlannerBackup,
-                enabled = !isLoading,
+                enabled = canInteract,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.planner_backup_title))
+            }
+            notice?.let { result ->
+                Text(
+                    stringResource(result.message),
+                    color = if (result.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(text = stringResource(R.string.attendance_backup_export), style = AppTypography.headlineMedium)
@@ -108,7 +123,7 @@ fun ImExport(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = isSubjectsChecked, onCheckedChange = {
+                Checkbox(enabled = canInteract, checked = isSubjectsChecked, onCheckedChange = {
                     isSubjectsChecked = it
                     if (!it) {
                         isScheduleChecked = false
@@ -121,7 +136,7 @@ fun ImExport(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = isScheduleChecked, onCheckedChange = {
+                Checkbox(enabled = canInteract, checked = isScheduleChecked, onCheckedChange = {
                     isScheduleChecked = it
                     if (it) {
                         isSubjectsChecked = true
@@ -136,7 +151,7 @@ fun ImExport(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(
-                    checked = isAttendanceChecked, onCheckedChange = {
+                    enabled = canInteract, checked = isAttendanceChecked, onCheckedChange = {
                         isAttendanceChecked = it
                         if (it) {
                             isSubjectsChecked = true
@@ -147,11 +162,22 @@ fun ImExport(
                 Text(stringResource(R.string.attendance_backup_marks), style = AppTypography.bodyMedium)
             }
 
+            if (!isSubjectsChecked) {
+                Text(stringResource(R.string.attendance_backup_select_required), style = AppTypography.bodySmall)
+            }
             Button(
+                enabled = canInteract && isSubjectsChecked,
                 onClick = {
+                    viewModel.clearNotice()
+                    exportScope = 1 or (if (isScheduleChecked) 2 else 0) or (if (isAttendanceChecked) 4 else 0)
                     val timestamp =
                         LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
-                    exportLauncher.launch("attendance_backup_$timestamp.json")
+                    try {
+                        exportLauncher.launch("attendance_backup_$timestamp.json")
+                    } catch (_: Exception) {
+                        exportScope = null
+                        viewModel.pickerFailed()
+                    }
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 }, modifier = Modifier
                     .padding(16.dp)
@@ -166,9 +192,17 @@ fun ImExport(
 
         }
 
-        FloatingActionButton(
+        Button(
+            enabled = canInteract,
             onClick = {
-                importLauncher.launch(arrayOf("application/json"))
+                viewModel.clearNotice()
+                importPicking = true
+                try {
+                    importLauncher.launch(arrayOf("application/json"))
+                } catch (_: Exception) {
+                    importPicking = false
+                    viewModel.pickerFailed()
+                }
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             }, modifier = Modifier
                 .align(Alignment.BottomEnd)

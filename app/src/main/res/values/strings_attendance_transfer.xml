@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attendance_backup_saved">Attendance backup saved.</string>
+    <string name="attendance_backup_imported">Attendance data imported.</string>
+    <string name="attendance_backup_picker_failed">Couldn’t open the file picker. Try again.</string>
+    <string name="attendance_backup_select_required">Select subjects to export attendance data.</string>
+    <string name="attendance_backup_save_failed">Couldn’t finish saving this backup. The destination may contain an incomplete file. Save again to a new file.</string>
+    <string name="attendance_backup_read_failed">Couldn’t read this attendance backup. Nothing was imported.</string>
+    <string name="attendance_backup_import_failed">Couldn’t apply this attendance backup. Nothing was imported.</string>
+</resources>

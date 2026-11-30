@@ -8,6 +8,8 @@ One Linux workflow per PR update, targeting `dev` only. Superseded runs for the 
 
 `PR checks` always reports, including documentation-only changes. Drafts run CI-policy tests only. Ready code PRs build debug, run JVM tests and lint, and compile the instrumentation APK. A narrow documentation allowlist skips Android work; workflow/build/resource/script changes, renames from code, unknown paths or diff failures require full validation. No `paths` filter leaves a missing check. Repository branch protection is not configured by this change; an owner may later require `PR checks` on `dev`.
 
+The dedicated [attendance transfer checklist](attendance-transfer-testing.md) covers local file and privacy checks.
+
 ## Local commands
 
 Use JDK 17, Android SDK 36 and build-tools 36.0.0, with the checked-in Gradle 8.13 wrapper:
