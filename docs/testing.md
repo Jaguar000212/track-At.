@@ -1,10 +1,25 @@
-# Phase 0: development validation
+# Track-At testing guide
+
+## Current Dev smoke test
+
+Run this on a disposable Dev installation with synthetic records. Feature PRs target `dev`. The public app and `main` are outside this checklist. See the [release guide](releases.md) for the deliberately tagged signed Dev workflow and its activation blockers.
+
+1. Open Today on a fresh install. Create a subject and log an extra class without setting a timetable. Reopen Today and confirm it did not create any extra records.
+2. Use Quick Add for a Board task and an undated exam. Check the weekly overview and reopen the saved items without creating duplicates.
+3. Try Pause and Resume with a saved recurring slot, marks and an extra class. Pausing must retain the slot and marks; resuming must not duplicate occurrences.
+4. Check an upcoming reminder and its explicit confirmation. Treat notification delivery as a separate physical-device check.
+5. Compare Leave Planner and Insights with a known set of marks. Try Planner Backup review and cancellation before separately exercising [attendance transfer](attendance-transfer-testing.md).
+6. Repeat key actions with large text, TalkBack, dark mode, and a real launcher for Campus Brief and Quick Pin. Record the build SHA, SDK/device, scope and actual outcome.
+
+The phase-by-phase notes below preserve prior decisions and test history. A phase note that calls out a gap describes that phase's baseline, not necessarily the current branch.
+
+## Phase 0: development validation
 
 Feature branches target `dev`; this baseline does not change `main`, signing, releases or repository settings. Keep related changes in small coherent commits, open a draft PR while developing, then mark it ready for review for full Android checks. Do not interpret a draft's successful lightweight check as Android validation.
 
 ## Checks and cost
 
-One Linux workflow per PR update, targeting `dev` only. Superseded runs for the same PR cancel. No duplicate branch-push builds, emulator matrix, APK uploads or signing secrets. Unsigned release checks are selective for channel/build configuration changes. Reports remain available for seven days. Gradle dependency caching is read-only in PRs, including forks; no privileged cache-writing job executes PR code. There is no new cache-population run just to save build time; measure real timings before adding one.
+One Linux workflow per PR update, targeting `dev` only. Superseded runs for the same PR cancel. No duplicate branch-push builds or general emulator matrix. Matching changes may run the focused API 29 emulator suite; PRs do not ship signed APKs. Unsigned release checks are selective for channel/build configuration changes. Reports remain available for seven days. Gradle dependency caching is read-only in PRs, including forks; no privileged cache-writing job executes PR code. There is no new cache-population run just to save build time; measure real timings before adding one.
 
 `PR checks` always reports, including documentation-only changes. Drafts run CI-policy tests only. Ready code PRs build debug, run JVM tests and lint, and compile the instrumentation APK. A narrow documentation allowlist skips Android work; workflow/build/resource/script changes, renames from code, unknown paths or diff failures require full validation. No `paths` filter leaves a missing check. Repository branch protection is not configured by this change; an owner may later require `PR checks` on `dev`.
 
@@ -29,13 +44,13 @@ Instrumentation compilation is not execution. The existing package smoke test ta
 bash ./gradlew :app:connectedDebugAndroidTest
 ```
 
-An emulator is intentionally not an automatic Phase 0 gate: the current suite is only a package smoke test, and booting an emulator on every PR would add cost without exercising attendance or database behavior. Add focused Room/import and Compose lifecycle tests before introducing a selective emulator job. Never claim those tests passed because an APK compiled.
+The Phase 0 baseline only compiled instrumentation. The current PR workflow also executes focused API 29 tests when the change classifier selects them. Never claim that instrumentation passed from APK compilation alone.
 
 ## Verification record
 
 Local Python policy tests and source/diff checks can run in the assistant workspace. Android validation requires Gradle/dependency downloads and an SDK; if unavailable, record the exact blocker and leave Android checks pending. A draft PR does not run those checks until marked ready. No application behavior or release signing changes are intended in this baseline.
 
-### Known baseline gaps, not changed here
+### Historical Phase 0 gaps
 
 - The current floating-point make-up calculation can overcount at some thresholds: 3 attended of 5 at an 80% target returns 6 rather than the minimum 5. Targets 0/100 also need explicit domain handling. Phase 0 tests cover established 75% behavior without enshrining those defects as correct.
 - Backup serialization tests do not execute ViewModel migration/import transactions. Unsupported versions and provider streams need a dedicated hardening phase; no claim is made that imports are fully validated.

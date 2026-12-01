@@ -23,3 +23,10 @@ For actual picker recreation and provider behavior, run the steps on an Android 
 The attendance-transfer landing screen describes selective content and warns that its import can
 update matching records. **Planner backup** is for the whole planner and uses a separate,
 keep-local restore preview and receipt.
+
+## Before recording a result
+
+Start from the [Dev smoke test](testing.md#current-dev-smoke-test) and use two separate synthetic
+fixtures for attendance transfer and Planner Backup. For each file test, record the Dev build SHA,
+Android version, provider, transfer options and outcome. Do not attach a transfer file or screenshot
+containing real student data. A JVM or emulator pass does not confirm a phone's provider behavior.
