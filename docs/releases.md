@@ -1,6 +1,6 @@
-# Prepared tag channels (not deployed)
+# Dev and public release channels
 
-This change prepares workflows only. It creates no tag, secret, environment, signing key, release or repository setting. Both certificate pins are deliberately empty and the verified public code floor is unset; tag builds fail closed until those values are verified and approved. Never fill a guessed certificate or generate a fallback key.
+The workflows are defined on `dev`, but signing is not activated. The Dev workflow is started deliberately by creating a Dev tag; it is not a **Run workflow** button and does not run on ordinary branch pushes. No release is authorized by this guide. Both certificate pins are deliberately empty and the verified public code floor is unset; tag builds fail closed until those values are verified and approved. Never fill a guessed certificate or generate a fallback key.
 
 ## Exactly two applications
 
@@ -29,10 +29,10 @@ Public signing uses existing `PUBLIC_KEYSTORE_BASE64`, `PUBLIC_KEYSTORE_PASSWORD
 
 ## Cost and limits
 
-Separate tag workflows run only on their explicit tags, not every push. Same-channel publication is serialized and not canceled once running; GitHub's concurrency pending queue may replace older pending requests. Do not queue several tags at once. PR checks stay Linux-only and read-only. Instrumentation is compiled, not executed. Signing, device installation, historical 9→10 migration and production upgrade validation remain unverified until explicitly performed.
+Separate tag workflows run only on their explicit tags, not every push. Same-channel publication is serialized and not canceled once running; GitHub's concurrency pending queue may replace older pending requests. Do not queue several tags at once. PR checks use Linux runners and read-only permissions. Ordinary code PRs compile instrumentation; matching database/feature changes also run the focused API 29 suite. Signing, device installation, historical 9→10 migration and production upgrade validation remain unverified until explicitly performed.
 
 Full reruns may encounter an already-uploaded candidate/artifact or staged draft. They fail rather than overwrite or delete it; inspect the existing attempt and retry only a safe failed job or create a new authorized Dev tag. Ref checks reduce but cannot atomically prevent a tag mutation between the last check and GitHub publication; never move tags. No branch/tag protection settings are silently configured.
 
 ## Trust boundary before activation
 
-A tag-triggered workflow is read from the tagged revision. Repository scripts and certificate pins are safeguards against mistakes, **not** a security boundary against an actor allowed to create arbitrary tags or change that workflow. Before adding usable signing credentials or enabling distribution, the repository owner must establish GitHub-native trusted tag-actor restrictions and protected signing approvals/environments (or an equivalent reviewed control). The public publishing token also needs that trusted tag boundary. This PR does not create or modify those settings, credentials or resources. Leave the pins/code floor unset and do not create release tags until that activation review is complete. The intended workflow currently fails before signing while its pins remain empty; missing key secrets also fail without fallback.
+A tag-triggered workflow is read from the tagged revision. Repository scripts and certificate pins are safeguards against mistakes, **not** a security boundary against an actor allowed to create arbitrary tags or change that workflow. Before adding usable signing credentials or enabling distribution, the repository owner must establish GitHub-native trusted tag-actor restrictions and protected signing approvals/environments (or an equivalent reviewed control). The public publishing token also needs that trusted tag boundary. This guide does not authorize changes to settings, credentials, or resources. Leave the pins/code floor unset and do not create release tags until that activation review is complete. The intended workflow currently fails before signing while its pins remain empty; missing key secrets also fail without fallback.
