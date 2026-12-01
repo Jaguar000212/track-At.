@@ -7,9 +7,12 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
@@ -126,7 +129,9 @@ class CampusBriefWidgetTest {
         assertEquals(OPEN_CAMPUS_BRIEF_TODAY, start.action)
         assertNull(start.extras)
         assertNull(start.data)
-        compose.onNodeWithText(context.getString(R.string.exams_title)).performClick()
+        val examsTitle = context.getString(R.string.exams_title)
+        compose.onNodeWithTag("today-list").performScrollToNode(hasText(examsTitle))
+        compose.onNodeWithText(examsTitle).assertIsDisplayed().performClick()
         compose.onNodeWithText(context.getString(R.string.exams_intro)).assertIsDisplayed()
         val activity = compose.activity
         val originalLaunch = Intent(activity.intent)

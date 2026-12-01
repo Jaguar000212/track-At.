@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,6 +79,8 @@ import com.jaguar.attendancetracker.ui.theme.AppTypography
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -160,7 +163,7 @@ fun DayView(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = 12.dp)
         ) {
             IconButton(
                 onClick = {
@@ -172,7 +175,10 @@ fun DayView(
             }
 
             AnimatedContent(
-                targetState = currentDate, transitionSpec = {
+                targetState = currentDate,
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
                     if (targetState.isAfter(initialState)) {
                         slideInHorizontally { width -> width } + fadeIn() togetherWith slideOutHorizontally { width -> -width } + fadeOut()
                     } else {
@@ -187,14 +193,15 @@ fun DayView(
                 ) {
                     TextButton(onClick = { showDatePicker = true }) {
                         Text(
-                            targetDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-                                ?: "Today",
+                            targetDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
                             style = AppTypography.titleLarge,
+                            textAlign = TextAlign.Center,
                         )
                     }
                     Text(
-                        targetDate.dayOfWeek?.name ?: "MONDAY",
+                        targetDate.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()),
                         style = AppTypography.titleSmall,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -212,18 +219,11 @@ fun DayView(
             when (uiState) {
                 is DayState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                is DayState.Error -> {
-                    Text(
-                        "Something went wrong :(",
-                        style = AppTypography.bodyMedium,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    Text(
-                        (uiState as DayState.Error).message,
-                        style = AppTypography.bodyMedium,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
+                is DayState.Error -> Text(
+                    stringResource(R.string.day_view_load_failed),
+                    style = AppTypography.bodyMedium,
+                    modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                )
 
                 is DayState.Success -> {
                     val dayRecords = (uiState as DayState.Success).dayRecords
@@ -293,7 +293,7 @@ fun DayView(
                                 Icon(Icons.Outlined.Add, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Extra Class",
+                                    stringResource(R.string.day_view_add_extra),
                                     style = AppTypography.labelMedium,
                                 )
                             }
@@ -305,7 +305,7 @@ fun DayView(
                         if (subjects.isEmpty()) {
                             AlertDialog(onDismissRequest = { showAddClassDialog = false }, title = {
                                 Text(
-                                    "No Subjects Available",
+                                    stringResource(R.string.day_view_no_subjects),
                                     style = AppTypography.titleMedium,
                                 )
                             }, text = {
@@ -335,7 +335,7 @@ fun DayView(
                                 dismissButton = {
                                     TextButton({ showAddClassDialog = false }) {
                                         Text(
-                                            "No",
+                                            stringResource(android.R.string.cancel),
                                             style = AppTypography.labelMedium,
                                         )
                                     }
@@ -354,7 +354,7 @@ fun DayView(
                                         showAddClassDialog = false
                                     }) {
                                         Text(
-                                            "Yes",
+                                            stringResource(R.string.day_view_add_extra),
                                             style = AppTypography.labelMedium,
                                         )
                                     }
@@ -362,7 +362,7 @@ fun DayView(
                                 modifier = Modifier,
                                 title = {
                                     Text(
-                                        "Select Subject",
+                                        stringResource(R.string.day_view_extra_title),
                                         style = AppTypography.titleMedium,
                                     )
                                 },
@@ -373,13 +373,13 @@ fun DayView(
                                     ) {
                                         TextField(
                                             subjects.firstOrNull { it.id == subjectId }?.name
-                                                ?: "No Subject",
+                                                ?: stringResource(R.string.day_view_choose_subject),
                                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
                                             onValueChange = { },
                                             readOnly = true,
                                             label = {
                                                 Text(
-                                                    "Subject",
+                                                    stringResource(R.string.day_view_subject),
                                                     style = AppTypography.titleSmall,
                                                 )
                                             },
@@ -423,14 +423,14 @@ fun DayView(
                                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                 }) {
                                 Text(
-                                    "OK",
+                                    stringResource(android.R.string.ok),
                                     style = AppTypography.labelMedium,
                                 )
                             }
                         }, dismissButton = {
                             TextButton(onClick = { showDatePicker = false }) {
                                 Text(
-                                    "Cancel",
+                                    stringResource(android.R.string.cancel),
                                     style = AppTypography.labelMedium,
                                 )
                             }

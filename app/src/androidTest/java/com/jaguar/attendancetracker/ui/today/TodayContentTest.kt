@@ -1,5 +1,10 @@
 package com.jaguar.attendancetracker.ui.today
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -182,5 +187,31 @@ class TodayContentTest {
             compose.onNodeWithText(title).performClick()
         }
         compose.runOnIdle { assertEquals(listOf(1, 1, 1), listOf(task, exam, manual)) }
+    }
+
+    @Test fun todayQuickActionsRemainReachableInRtlAtLargeText() {
+        var actions = 0
+        val state = TodayState.Ready(LocalDate.of(2026, 11, 20), emptyList(), emptyList())
+        val go: () -> Unit = { actions++ }
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(
+                LocalDensity provides Density(density, fontScale = 2f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                UITheme(darkTheme = true) {
+                    TodayContent(state, go, go, go, go, go, go, addTask = go, addExam = go, logClass = go)
+                }
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val list = compose.onNodeWithTag("today-list")
+        for (id in listOf(R.string.today_open_day_view, R.string.board_add, R.string.exams_add,
+            R.string.today_log_class, R.string.today_open_dashboard, R.string.insights_title)) {
+            val label = context.getString(id)
+            list.performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).assertIsDisplayed().performClick()
+        }
+        compose.runOnIdle { assertEquals(6, actions) }
     }
 }

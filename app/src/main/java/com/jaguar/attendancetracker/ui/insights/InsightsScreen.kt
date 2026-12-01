@@ -103,6 +103,7 @@ internal fun InsightsContent(state: InsightsState) {
                     }
                     item {
                         Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             shape = MaterialTheme.shapes.large) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(stringResource(R.string.insights_window_summary),
@@ -113,7 +114,10 @@ internal fun InsightsContent(state: InsightsState) {
                                 if (marked > 0) {
                                     val rate = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
                                         .format(present.toDouble() / marked)
-                                    Text(stringResource(R.string.insights_window_rate, rate, present, marked))
+                                    Text(rate, style = MaterialTheme.typography.displaySmall,
+                                        modifier = Modifier.clearAndSetSemantics {})
+                                    Text(stringResource(R.string.insights_window_rate, rate, present, marked),
+                                        style = MaterialTheme.typography.bodyLarge)
                                 } else {
                                     Text(stringResource(if (anyRows) R.string.insights_no_marked_scope else R.string.insights_no_records_scope))
                                 }
