@@ -35,6 +35,7 @@ import com.jaguar.attendancetracker.ui.leave.LeaveScreen
 import com.jaguar.attendancetracker.ui.insights.InsightsScreen
 import com.jaguar.attendancetracker.ui.scheduleView.ScheduleView
 import com.jaguar.attendancetracker.ui.rollover.RolloverScreen
+import com.jaguar.attendancetracker.ui.quickAttendance.QuickAttendanceHost
 import com.jaguar.attendancetracker.ui.subject.Subject
 import com.jaguar.attendancetracker.ui.today.Today
 
@@ -90,29 +91,33 @@ fun Navigation(
             ) + fadeOut(animationSpec = tween(300))
         }) {
         composable(Destinations.TODAY.route) {
-            Today(
-                addTask = { openWithAction(Destinations.BOARD) },
-                addExam = { openWithAction(Destinations.EXAMS) },
-                logClass = { openWithAction(Destinations.DAYVIEW) },
-                openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
-                openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
-                openDayView = {
-                    // The Today shortcut opens today's date rather than restoring a historical tab.
-                    navController.navigate(Destinations.DAYVIEW.route) { launchSingleTop = true }
-                },
-                openInsights = {
-                    navController.navigate(Destinations.INSIGHTS.route) { launchSingleTop = true }
-                },
-                openLeave = {
-                    navController.navigate(Destinations.LEAVE.route) { launchSingleTop = true }
-                },
-                openExams = {
-                    navController.navigate(Destinations.EXAMS.route) { launchSingleTop = true }
-                },
-                openDashboard = {
-                    navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
-                },
-            )
+            QuickAttendanceHost(
+                onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } },
+            ) { openQuickClass ->
+                Today(
+                    addTask = { openWithAction(Destinations.BOARD) },
+                    addExam = { openWithAction(Destinations.EXAMS) },
+                    logClass = openQuickClass,
+                    openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
+                    openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
+                    openDayView = {
+                        // The Today shortcut opens today's date rather than restoring a historical tab.
+                        navController.navigate(Destinations.DAYVIEW.route) { launchSingleTop = true }
+                    },
+                    openInsights = {
+                        navController.navigate(Destinations.INSIGHTS.route) { launchSingleTop = true }
+                    },
+                    openLeave = {
+                        navController.navigate(Destinations.LEAVE.route) { launchSingleTop = true }
+                    },
+                    openExams = {
+                        navController.navigate(Destinations.EXAMS.route) { launchSingleTop = true }
+                    },
+                    openDashboard = {
+                        navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
+                    },
+                )
+            }
         }
         composable(Destinations.AGENDA.route) {
             AgendaScreen(onBack = { navController.popBackStack() }, onOpenItem = { item ->

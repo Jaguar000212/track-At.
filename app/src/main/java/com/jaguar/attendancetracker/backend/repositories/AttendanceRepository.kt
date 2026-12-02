@@ -22,6 +22,12 @@ class AttendanceRepository @Inject constructor(
     suspend fun addAttendance(record: AttendanceRecord): Boolean =
         attendanceRecordDao.insertOperational(record)
 
+    suspend fun addManualClass(record: AttendanceRecord): Boolean =
+        attendanceRecordDao.insertManualClass(record)
+
+    suspend fun undoManualClass(record: AttendanceRecord): Boolean =
+        attendanceRecordDao.undoManualClass(record)
+
     suspend fun applyBulkMark(
         date: LocalDate,
         target: AttendanceStatus,

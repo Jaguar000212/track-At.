@@ -12,3 +12,7 @@ Baseline: Dev `d03ced1`; public main `97d15e9`. These are acceptance checks, not
 | Android and release | Check large text, TalkBack, reminder denial and launcher entry on Dev. Keep signed-device verification and any public in-place upgrade rehearsal separate from PR compile results. |
 
 Use the existing dev PR workflow. A documentation-only check does not run Android tests; a ready Android PR must pass its applicable build, JVM, lint and instrumentation gates. No new scheduled workflow, APK publication or change to main is required.
+
+## Direct manual class editor
+
+In Today, open **Quick Add → Log class**. Check an unmarked save and a Present/Absent save without leaving Today. Confirm Undo removes only the saved extra. On an untouched timetable day, opening and cancelling the editor must not materialize regular attendance. With two identically named courses in different active terms, select each labelled choice and check the intended course in Day View. Check rotation with an open draft, Save double-tap, and intentionally logging a second class on the same date.
