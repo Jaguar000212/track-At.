@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,18 +47,31 @@ import java.util.Locale
 @Composable
 internal fun AgendaScreen(onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit, viewModel: AgendaViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AgendaContent(state, LocalDate.now(), onBack, onOpenItem)
+    var showClasses by rememberSaveable { mutableStateOf(false) }
+    val timetable = if (showClasses) viewModel.timetable.collectAsStateWithLifecycle(initialValue = null).value else null
+    AgendaContent(state, LocalDate.now(), onBack, onOpenItem, timetable, showClasses) { showClasses = it }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit = {}) {
+internal fun AgendaContent(
+    state: AgendaState,
+    today: LocalDate,
+    onBack: () -> Unit,
+    onOpenItem: (AgendaItem) -> Unit = {},
+    timetable: WeekTimetable? = null,
+    showClasses: Boolean = false,
+    onShowClasses: ((Boolean) -> Unit)? = null,
+) {
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     val selected = LocalDate.ofEpochDay(selectedEpoch)
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val full = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
     val dayNumber = DateTimeFormatter.ofPattern("d", locale).withDecimalStyle(java.time.format.DecimalStyle.of(locale))
     val days = agendaWeek(selected, WeekFields.of(locale).firstDayOfWeek)
+    val weekClasses = remember(timetable, days, today) {
+        if (timetable == null) emptyMap() else days.associateWith { timetable.classes(it, today) }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("agenda-list"),
@@ -68,6 +82,13 @@ internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> U
                 OutlinedButton(onClick = onBack) { Text(stringResource(R.string.agenda_back)) }
                 AgendaHeading(stringResource(R.string.agenda_title))
                 Text(stringResource(R.string.agenda_description))
+            }
+            if (onShowClasses != null) item {
+                FilterChip(
+                    selected = showClasses,
+                    onClick = { onShowClasses(!showClasses) },
+                    label = { Text(stringResource(R.string.agenda_show_classes)) },
+                )
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,7 +106,8 @@ internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> U
                     days.forEach { day ->
                         val label = if (day == today) stringResource(R.string.agenda_today_date, full.format(day))
                             else full.format(day)
-                        val count = (state as? AgendaState.Ready)?.entries?.dated?.get(day)?.size ?: 0
+                        val count = ((state as? AgendaState.Ready)?.entries?.dated?.get(day)?.size ?: 0) +
+                            if (showClasses) weekClasses[day].orEmpty().size else 0
                         val description = if (count == 0) label else pluralStringResource(
                             R.plurals.agenda_day_item_description, count, label, count,
                         )
@@ -112,8 +134,25 @@ internal fun AgendaContent(state: AgendaState, today: LocalDate, onBack: () -> U
                 is AgendaState.Ready -> {
                     item { AgendaHeading(full.format(selected)) }
                     val dated = state.entries.dated[selected].orEmpty()
-                    if (dated.isEmpty()) item { Text(stringResource(R.string.agenda_day_empty)) }
+                    val classes = if (showClasses) weekClasses[selected].orEmpty() else emptyList()
+                    if (dated.isEmpty() && classes.isEmpty()) item { Text(stringResource(R.string.agenda_day_empty)) }
                     items(dated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
+                    if (showClasses) {
+                        item {
+                            AgendaHeading(stringResource(R.string.agenda_class_heading))
+                            Text(stringResource(if (selected < today) R.string.agenda_past_classes
+                                else R.string.agenda_classes_preview))
+                        }
+                        if (timetable == null) item { CircularProgressIndicator() }
+                        items(classes, key = { "class-${it.id}" }) { row ->
+                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Text(row.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(row.term, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
                     if (state.entries.undated.isNotEmpty()) {
                         item {
                             AgendaHeading(stringResource(R.string.agenda_undated))
