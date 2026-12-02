@@ -1,0 +1,3 @@
+# Calendar handoff QA
+
+Open a dated exam in Dev, choose **Add to calendar**, and verify that cancellation stays in Track-At. Confirm to open an editable, all-day draft; it must show the exam date with no time, reminders, notes, or course metadata. Check an undated exam has no Calendar action, a disabled/missing Calendar handler gives a safe message, and repeated opens never claim to update an existing event. Verify one physical Calendar app across a timezone or DST boundary. The handoff uses Android's [Calendar insert intent](https://developer.android.com/guide/components/intents-common#Calendar), not Calendar permission or synchronization.

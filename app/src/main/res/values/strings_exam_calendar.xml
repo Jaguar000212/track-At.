@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exam_calendar_action">Add to calendar</string>
+    <string name="exam_calendar_named">Add %1$s to calendar</string>
+    <string name="exam_calendar_explain">Open an all-day draft with the exam title and date in your calendar app. Save it there if you want it. Changes will not sync back, and saving twice can create two events.</string>
+    <string name="exam_calendar_open">Open calendar</string>
+    <string name="exam_calendar_unavailable">Could not open a calendar draft.</string>
+</resources>
