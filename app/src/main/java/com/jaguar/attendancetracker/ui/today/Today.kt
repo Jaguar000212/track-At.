@@ -219,13 +219,15 @@ internal fun TodayContent(
                     }
                 }
             }
+            if (attendanceFocus == null) item {
+                OutlinedButton(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.today_open_day_view))
+                }
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     TodayHeading(stringResource(R.string.today_brief_explore))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (attendanceFocus == null) {
-                            OutlinedButton(onClick = openDayView) { Text(stringResource(R.string.today_open_day_view)) }
-                        }
                         OutlinedButton(onClick = openAgenda) { Text(stringResource(R.string.agenda_title)) }
                         OutlinedButton(onClick = openExams) { Text(stringResource(R.string.exams_title)) }
                         OutlinedButton(onClick = openLeave) { Text(stringResource(R.string.leave_title)) }
