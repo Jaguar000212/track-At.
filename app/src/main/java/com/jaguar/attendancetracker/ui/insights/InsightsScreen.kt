@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +61,7 @@ internal fun InsightsScreen(
 @Composable
 internal fun InsightsContent(state: InsightsState, onOpenGrades: (() -> Unit)? = null) {
     var selectedId by remember { mutableStateOf<UUID?>(null) }
+    var numbersOnly by rememberSaveable { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     val ready = state as? InsightsState.Ready
     val selection = selectedId
@@ -134,8 +137,12 @@ internal fun InsightsContent(state: InsightsState, onOpenGrades: (() -> Unit)? =
                         }
                     }
                     if (anyRows) {
+                        item {
+                            FilterChip(selected = numbersOnly, onClick = { numbersOnly = !numbersOnly },
+                                label = { Text(stringResource(R.string.insights_numbers_only)) })
+                        }
                         items(weeks.asReversed(), key = { it.firstDate.toString() }) { week ->
-                            TrendCard(week, runningWeek = week == weeks.last())
+                            TrendCard(week, runningWeek = week == weeks.last(), showBar = !numbersOnly)
                         }
                     }
                 }
@@ -167,7 +174,7 @@ internal fun InsightsContent(state: InsightsState, onOpenGrades: (() -> Unit)? =
 }
 
 @Composable
-private fun TrendCard(week: AttendanceTrendWeek, runningWeek: Boolean) {
+private fun TrendCard(week: AttendanceTrendWeek, runningWeek: Boolean, showBar: Boolean) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(stringResource(R.string.insights_week, week.firstDate.display(), week.throughDate.display()),
@@ -181,7 +188,7 @@ private fun TrendCard(week: AttendanceTrendWeek, runningWeek: Boolean) {
                     .format(rate.attended.toDouble() / rate.marked)
                 Text(stringResource(R.string.insights_rate, percent, rate.attended, rate.marked))
                 // The adjacent text is the non-colour equivalent. No bar is rendered without marks.
-                Row(
+                if (showBar) Row(
                     Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.small)
                         .clearAndSetSemantics {},
                 ) {
