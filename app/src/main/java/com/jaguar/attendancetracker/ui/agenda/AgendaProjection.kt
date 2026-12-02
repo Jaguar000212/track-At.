@@ -18,6 +18,17 @@ internal data class AgendaEntries(
     val undated: List<AgendaItem>,
 )
 
+internal data class AgendaWeekReview(val dueTasks: Int, val datedExams: Int, val undated: Int)
+
+internal fun AgendaEntries.review(days: List<LocalDate>): AgendaWeekReview {
+    val weekItems = days.flatMap { dated[it].orEmpty() }
+    return AgendaWeekReview(
+        dueTasks = weekItems.count { it.kind == AgendaKind.TASK },
+        datedExams = weekItems.count { it.kind == AgendaKind.EXAM },
+        undated = undated.size,
+    )
+}
+
 internal fun projectAgenda(tasks: List<BoardItem>, exams: List<Exam>): AgendaEntries {
     val items = (
         tasks.filterNot { it.isDone }.map { AgendaItem(it.id, it.title, AgendaKind.TASK, it.dueDate) } +

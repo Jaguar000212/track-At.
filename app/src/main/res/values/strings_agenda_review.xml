@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agenda_review_week">Show week review</string>
+    <string name="agenda_review_week_heading">Week review</string>
+    <plurals name="agenda_review_tasks">
+        <item quantity="one">%d open task due in the selected week</item>
+        <item quantity="other">%d open tasks due in the selected week</item>
+    </plurals>
+    <plurals name="agenda_review_exams">
+        <item quantity="one">%d dated exam in the selected week</item>
+        <item quantity="other">%d dated exams in the selected week</item>
+    </plurals>
+    <plurals name="agenda_review_undated">
+        <item quantity="one">%d undated planner item</item>
+        <item quantity="other">%d undated planner items</item>
+    </plurals>
+</resources>
