@@ -17,4 +17,6 @@
         <item quantity="one">%1$s, %2$d item</item>
         <item quantity="other">%1$s, %2$d items</item>
     </plurals>
+    <string name="today_quick_mark_saved">Attendance marked.</string>
+    <string name="today_quick_mark_unavailable">This class changed or cannot be marked here. Check Day View.</string>
 </resources>

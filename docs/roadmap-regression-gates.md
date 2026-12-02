@@ -16,3 +16,7 @@ Use the existing dev PR workflow. A documentation-only check does not run Androi
 ## Direct manual class editor
 
 In Today, open **Quick Add → Log class**. Check an unmarked save and a Present/Absent save without leaving Today. Confirm Undo removes only the saved extra. On an untouched timetable day, opening and cancelling the editor must not materialize regular attendance. With two identically named courses in different active terms, select each labelled choice and check the intended course in Day View. Check rotation with an open draft, Save double-tap, and intentionally logging a second class on the same date.
+
+## Scheduled quick mark
+
+With exactly one eligible scheduled class pending today, select Present or Absent on the Today card. Verify no other occurrences are created, rapid repeat taps do not add a mark, and Undo restores an existing unmarked row or removes only the new row. With multiple pending classes or an unscheduled class, use Day View instead. Test a stale Today card after archiving the term or changing the occurrence.

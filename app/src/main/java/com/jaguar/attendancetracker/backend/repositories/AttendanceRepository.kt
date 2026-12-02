@@ -2,6 +2,7 @@ package com.jaguar.attendancetracker.backend.repositories
 
 import com.jaguar.attendancetracker.backend.daos.AttendanceRecordDao
 import com.jaguar.attendancetracker.backend.daos.SubjectDao
+import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
@@ -27,6 +28,12 @@ class AttendanceRepository @Inject constructor(
 
     suspend fun undoManualClass(record: AttendanceRecord): Boolean =
         attendanceRecordDao.undoManualClass(record)
+
+    suspend fun markQuickScheduled(
+        sessionId: UUID, subjectId: UUID, date: LocalDate, expectedRecordId: UUID?, status: AttendanceStatus,
+    ) = attendanceRecordDao.markQuickScheduled(sessionId, subjectId, date, expectedRecordId, status)
+
+    suspend fun undoQuickScheduled(write: QuickScheduledWrite) = attendanceRecordDao.undoQuickScheduled(write)
 
     suspend fun applyBulkMark(
         date: LocalDate,

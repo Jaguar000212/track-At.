@@ -3,6 +3,8 @@ package com.jaguar.attendancetracker.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jaguar.attendancetracker.backend.AttendanceDatabase
+import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
+import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,10 +25,17 @@ import javax.inject.Inject
 
 @HiltViewModel
 internal class TodayViewModel @Inject constructor(
-    attendance: AttendanceRepository,
+    private val attendance: AttendanceRepository,
     schedule: ScheduleRepository,
     database: AttendanceDatabase,
 ) : ViewModel() {
+    suspend fun quickMark(target: QuickScheduledTarget, status: AttendanceStatus): QuickScheduledWrite? {
+        if (target.date != LocalDate.now()) return null
+        return attendance.markQuickScheduled(target.sessionId, target.subjectId, target.date, target.recordId, status)
+    }
+
+    suspend fun undoQuickMark(write: QuickScheduledWrite) = attendance.undoQuickScheduled(write)
+
     // Only poll the calendar while the screen is observed. Neither this flow nor the projection
     // materializes attendance records: Day View retains ownership of that existing behavior.
     @OptIn(ExperimentalCoroutinesApi::class)

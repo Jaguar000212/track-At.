@@ -5,12 +5,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.Semester
+import com.jaguar.attendancetracker.backend.entities.SessionRecord
 import com.jaguar.attendancetracker.backend.entities.Subject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +20,39 @@ import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class QuickAttendanceWriteTest {
+    @Test
+    fun scheduledQuickMarkTouchesOnlyExpectedOccurrenceAndUndoRestoresOriginalPresence() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val date = LocalDate.of(2026, 12, 2)
+            val term = Semester(name = "Term", startDate = date, endDate = null)
+            val subject = Subject(name = "Math", semesterId = term.id, startDate = date, isEnded = false,
+                color = "PINK", professor = null, roomNo = null, notes = null)
+            db.semesterDao().insert(term)
+            db.subjectDao().insert(subject)
+            val target = SessionRecord(subjectId = subject.id, dayOfWeek = date.dayOfWeek.value, startDate = date)
+            db.sessionRecordDao().insert(target)
+            db.sessionRecordDao().insert(target.copy(id = java.util.UUID.randomUUID(), orderNo = 2))
+            val dao = db.attendanceRecordDao()
+            val first = requireNotNull(dao.markQuickScheduled(target.id, subject.id, date, null, AttendanceStatus.PRESENT))
+            assertEquals(listOf(first.record), dao.getByDate(date))
+            assertNull(dao.markQuickScheduled(target.id, subject.id, date, null, AttendanceStatus.ABSENT))
+            assertTrue(dao.undoQuickScheduled(first))
+            assertTrue(dao.getByDate(date).isEmpty())
+            val unmarked = first.record.copy(status = null)
+            assertTrue(dao.insertOperational(unmarked))
+            assertNull(dao.markQuickScheduled(target.id, subject.id, date, null, AttendanceStatus.PRESENT))
+            val second = requireNotNull(dao.markQuickScheduled(target.id, subject.id, date, unmarked.id, AttendanceStatus.ABSENT))
+            assertEquals(1, db.subjectDao().getOne(subject.id).totalClasses)
+            assertTrue(dao.undoQuickScheduled(second))
+            assertEquals(listOf(unmarked), dao.getByDate(date))
+            assertEquals(subject, db.subjectDao().getOne(subject.id))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun retryAndUndoAreExactAndPreserveLegacyCountsAndOtherExtras() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
