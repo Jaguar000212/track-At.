@@ -33,6 +33,7 @@ import com.jaguar.attendancetracker.ui.imExport.ImExport
 import com.jaguar.attendancetracker.ui.imExport.PlannerBackupScreen
 import com.jaguar.attendancetracker.ui.leave.LeaveScreen
 import com.jaguar.attendancetracker.ui.insights.InsightsScreen
+import com.jaguar.attendancetracker.ui.grades.GradesScreen
 import com.jaguar.attendancetracker.ui.scheduleView.ScheduleView
 import com.jaguar.attendancetracker.ui.rollover.RolloverScreen
 import com.jaguar.attendancetracker.ui.subject.Subject
@@ -120,7 +121,12 @@ fun Navigation(
                 openWithAction(target, PlannerEntryRequest(item.id))
             })
         }
-        composable(Destinations.INSIGHTS.route) { InsightsScreen() }
+        composable(Destinations.INSIGHTS.route) {
+            InsightsScreen(onOpenGrades = {
+                navController.navigate(Destinations.GRADES.route) { launchSingleTop = true }
+            })
+        }
+        composable(Destinations.GRADES.route) { GradesScreen() }
         composable(Destinations.LEAVE.route) { LeaveScreen() }
         composable(Destinations.EXAMS.route) { entry ->
             ExamsScreen(entryRequest = requestFor(entry), onEntryHandled = { consume(entry) })

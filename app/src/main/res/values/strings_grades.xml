@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grades_title">Grades</string>
+    <string name="grades_guide_title">Calculate semester and cumulative GPA</string>
+    <string name="grades_guide">Enter credits and points using the same scale for every row. Leave unknown grades blank. Only count the courses your institution includes.</string>
+    <string name="grades_scale">Maximum points on your scale</string>
+    <string name="grades_sgpa">SGPA</string>
+    <string name="grades_cgpa">CGPA</string>
+    <string name="grades_course">Course</string>
+    <string name="grades_prior">Prior semester</string>
+    <string name="grades_name">Name (optional)</string>
+    <string name="grades_credits">Counted credits</string>
+    <string name="grades_points">Grade points</string>
+    <string name="grades_prior_gpa">Semester GPA on the same scale</string>
+    <string name="grades_count">Count toward GPA</string>
+    <string name="grades_remove">Remove row</string>
+    <string name="grades_add_course">Add course</string>
+    <string name="grades_add_prior">Add prior semester</string>
+    <string name="grades_no_result">Not calculated</string>
+    <string name="grades_result">%1$s: %2$s</string>
+    <string name="grades_provisional">Provisional: some counted grades or credits are missing.</string>
+    <string name="grades_invalid">Check the point scale, credits and grade values.</string>
+</resources>
