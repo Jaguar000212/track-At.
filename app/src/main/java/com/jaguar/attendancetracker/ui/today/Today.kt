@@ -83,6 +83,9 @@ internal fun TodayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val attendanceFocus = (state as? TodayState.Ready)?.attendanceFocus
+            val daily = (planning as? TodayPlanning.Ready)?.takeIf { it.date == state.date }
+            val hasBrief = attendanceFocus != null || daily?.dueTask != null || daily?.nextExam != null
+            val showQuickStart = state is TodayState.Ready && !hasBrief
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -112,16 +115,15 @@ internal fun TodayContent(
                                 pluralStringResource(R.plurals.today_pending, state.pendingCount, state.pendingCount),
                             )
                         }
-                        if (attendanceFocus == null) {
-                            Button(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.today_open_day_view))
+                        if (showQuickStart) {
+                            Button(onClick = logClass, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.today_log_class))
                             }
                         }
                     }
                 }
             }
-            val daily = (planning as? TodayPlanning.Ready)?.takeIf { it.date == state.date }
-            if (attendanceFocus != null || daily?.dueTask != null || daily?.nextExam != null) {
+            if (hasBrief) {
                 item { TodayHeading(stringResource(R.string.today_brief_heading)) }
             }
             if (attendanceFocus != null) item {
@@ -165,7 +167,11 @@ internal fun TodayContent(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = addTask, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.board_add)) }
                         OutlinedButton(onClick = addExam, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.exams_add)) }
-                        OutlinedButton(onClick = logClass, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.today_log_class)) }
+                        if (!showQuickStart) {
+                            OutlinedButton(onClick = logClass, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.today_log_class))
+                            }
+                        }
                     }
                 }
             }
@@ -211,6 +217,11 @@ internal fun TodayContent(
                             TodayClass(it.subject.name, R.string.today_scheduled)
                         }
                     }
+                }
+            }
+            if (attendanceFocus == null) item {
+                OutlinedButton(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.today_open_day_view))
                 }
             }
             item {
