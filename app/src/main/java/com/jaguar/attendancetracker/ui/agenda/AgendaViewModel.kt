@@ -18,6 +18,10 @@ internal sealed interface AgendaState {
 
 @HiltViewModel
 internal class AgendaViewModel @Inject constructor(db: AttendanceDatabase) : ViewModel() {
+    val timetable = combine(db.sessionRecordDao().observeTimetable(), db.semesterDao().getAll()) { slots, terms ->
+        WeekTimetable(slots, terms.associateBy { it.id })
+    }.catch { emit(WeekTimetable()) }
+
     val state = combine(db.boardItemDao().observeAll(), db.examDao().observeAll()) { tasks, exams ->
         val result: AgendaState = AgendaState.Ready(projectAgenda(tasks, exams))
         result

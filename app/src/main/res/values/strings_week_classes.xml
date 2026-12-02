@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agenda_show_classes">Show timetable</string>
+    <string name="agenda_class_heading">Weekly classes</string>
+    <string name="agenda_classes_preview">Current timetable only. This preview does not mark attendance.</string>
+    <string name="agenda_past_classes">Open Day View to see past attendance.</string>
+</resources>
