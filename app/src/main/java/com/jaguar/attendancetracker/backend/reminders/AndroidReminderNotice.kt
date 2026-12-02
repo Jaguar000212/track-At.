@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.jaguar.attendancetracker.MainActivity
@@ -38,7 +39,7 @@ internal class AndroidReminderNotice(private val context: Context) : ReminderNot
     override fun post(examId: UUID) {
         if (!allowed(createChannel = false)) return
         val manager = manager ?: return
-        val open = PendingIntent.getActivity(context, 0, examReminderIntent(context), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(context, 0, examReminderIntent(context, examId), PendingIntent.FLAG_IMMUTABLE)
         val notice = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_exam_reminder)
             .setContentTitle(context.getString(R.string.exam_reminder_notification_title))
@@ -59,7 +60,19 @@ internal class AndroidReminderNotice(private val context: Context) : ReminderNot
     private fun tag(id: UUID) = UUID.nameUUIDFromBytes("notice:$id".toByteArray(Charsets.UTF_8)).toString()
 }
 
-internal fun examReminderIntent(context: Context) = Intent(context, MainActivity::class.java).apply {
+internal fun examReminderIntent(context: Context, examId: UUID? = null) = Intent(context, MainActivity::class.java).apply {
     action = OPEN_EXAM_REMINDER
+    if (examId != null) data = Uri.Builder().scheme("track-at").authority("exam-reminder")
+        .appendPath(examId.toString()).build()
     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+}
+
+
+internal fun Intent.examReminderTarget(): UUID? {
+    val target = data ?: return null
+    if (action != OPEN_EXAM_REMINDER || target.scheme != "track-at" ||
+        target.authority != "exam-reminder" || target.pathSegments.size != 1
+    ) return null
+    val value = target.pathSegments.single()
+    return runCatching { UUID.fromString(value).takeIf { it.toString() == value } }.getOrNull()
 }

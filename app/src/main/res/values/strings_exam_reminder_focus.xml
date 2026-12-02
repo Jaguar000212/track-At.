@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exam_reminder_focus_title">Exam from your reminder</string>
+    <string name="exam_reminder_focus_dismiss">Dismiss</string>
+</resources>

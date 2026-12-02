@@ -64,6 +64,7 @@ import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.navigation.PlannerEntryRequest
+import java.util.UUID
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -73,6 +74,8 @@ internal fun ExamsScreen(
     entryRequest: PlannerEntryRequest? = null,
     onEntryHandled: () -> Unit = {},
     viewModel: ExamsViewModel = hiltViewModel(),
+    reminderExamId: UUID? = null,
+    onReminderExamHandled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
@@ -86,6 +89,20 @@ internal fun ExamsScreen(
             if (request.itemId == null || exam != null) viewModel.edit(exam)
         }
         onEntryHandled()
+    }
+    var focusedId by remember { mutableStateOf<UUID?>(null) }
+    LaunchedEffect(reminderExamId, state is ExamsState.Loading) {
+        if (reminderExamId == null || state is ExamsState.Loading) return@LaunchedEffect
+        focusedId = reminderExamId
+        onReminderExamHandled()
+    }
+    val reminderSnapshot = state as? ExamsState.Ready
+    val presentId = focusedId
+    val focusedExam = reminderSnapshot?.let { snapshot ->
+        snapshot.exams.singleOrNull { it.id == presentId }?.takeIf { exam ->
+            exam.date?.let { it >= LocalDate.now() } == true &&
+                (exam.semesterId == null || snapshot.semesters.any { it.id == exam.semesterId && !it.isArchived })
+        }
     }
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -103,7 +120,8 @@ internal fun ExamsScreen(
     var calendarExam by remember { mutableStateOf<Exam?>(null) }
     var calendarUnavailable by remember { mutableStateOf(false) }
     ExamsContent(state, draft, viewModel::edit, viewModel::change, viewModel::cancel, viewModel::save,
-        reminder = reminder, openReminder = viewModel::openReminder, openCalendar = { calendarExam = it })
+        reminder = reminder, openReminder = viewModel::openReminder, openCalendar = { calendarExam = it },
+        focusedExam = focusedExam, onDismissFocus = { focusedId = null })
     calendarExam?.let { exam ->
         AlertDialog(
             onDismissRequest = { calendarExam = null },
@@ -187,6 +205,8 @@ internal fun ExamsContent(
     openReminder: ((Exam) -> Unit)? = null,
     today: LocalDate = LocalDate.now(),
     openCalendar: ((Exam) -> Unit)? = null,
+    focusedExam: Exam? = null,
+    onDismissFocus: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -200,6 +220,16 @@ internal fun ExamsContent(
                         Text(stringResource(R.string.exams_title), style = MaterialTheme.typography.headlineLarge,
                             modifier = Modifier.semantics { heading() })
                         Text(stringResource(R.string.exams_intro))
+                    }
+                }
+            }
+            if (focusedExam != null) item {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.exam_reminder_focus_title), style = MaterialTheme.typography.titleMedium)
+                        Text(focusedExam.title, style = MaterialTheme.typography.bodyLarge)
+                        focusedExam.date?.let { Text(it.displayDate()) }
+                        TextButton(onClick = onDismissFocus) { Text(stringResource(R.string.exam_reminder_focus_dismiss)) }
                     }
                 }
             }
