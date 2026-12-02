@@ -57,9 +57,10 @@ timeout 90 adb shell am instrument -w -r \
     "$runner" \
     | tr -d '\r' | tee "$results/instrumentation.txt"
 # adb can return zero on assertion failure or a runner startup error.
-grep -Eq '^OK \(62 tests\)$' "$results/instrumentation.txt"
+grep -Eq '^OK \(63 tests\)$' "$results/instrumentation.txt"
 grep -Fxq 'INSTRUMENTATION_CODE: -1' "$results/instrumentation.txt"
-for fixture in previewIsReadOnlyApplyIsIdempotentAndArchivedChangeInvalidatesReview \
+for fixture in scheduledQuickMarkTouchesOnlyExpectedOccurrenceAndUndoRestoresOriginalPresence \
+    previewIsReadOnlyApplyIsIdempotentAndArchivedChangeInvalidatesReview \
     retryAndUndoAreExactAndPreserveLegacyCountsAndOtherExtras \
     populatedV8PreservesAttendanceAndScheduleWithDefaultOrder \
     populatedV9PreservesAttendanceAndScheduleWithExistingOrder \

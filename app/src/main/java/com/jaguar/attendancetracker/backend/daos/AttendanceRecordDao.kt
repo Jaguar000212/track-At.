@@ -9,6 +9,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
+import com.jaguar.attendancetracker.backend.entities.SessionRecord
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
@@ -79,6 +80,53 @@ interface AttendanceRecordDao {
         return true
     }
 
+    @Query("""
+        SELECT r.* FROM SessionRecords r JOIN Subjects s ON r.subjectId = s.id
+        JOIN Semesters t ON t.id = s.semesterId
+        WHERE r.id = :id AND r.dayOfWeek = :weekday AND s.isEnded = 0 AND t.isArchived = 0
+            AND r.startDate <= :date AND s.startDate <= :date AND t.startDate <= :date
+            AND (t.endDate IS NULL OR t.endDate >= :date)
+    """)
+    suspend fun quickEligibleSession(id: UUID, weekday: Int, date: LocalDate): SessionRecord?
+
+    @Query("SELECT * FROM AttendanceRecords WHERE date = :date AND sessionId = :id")
+    suspend fun quickMatchingRecords(id: UUID, date: LocalDate): List<AttendanceRecord>
+
+    /** A click represents one reviewed occurrence, not materialization of the entire day. */
+    @Transaction
+    suspend fun markQuickScheduled(
+        sessionId: UUID, subjectId: UUID, date: LocalDate, expectedRecordId: UUID?, status: AttendanceStatus,
+    ): QuickScheduledWrite? {
+        if (status != AttendanceStatus.PRESENT && status != AttendanceStatus.ABSENT) return null
+        val session = quickEligibleSession(sessionId, date.dayOfWeek.value, date) ?: return null
+        if (session.subjectId != subjectId) return null
+        val existing = quickMatchingRecords(sessionId, date)
+        if (existing.size > 1) return null
+        val original = existing.singleOrNull()
+        if (original?.id != expectedRecordId || original?.status != null ||
+            (original != null && (original.subjectId != subjectId || original.classType != ClassType.REGULAR))
+        ) return null
+        val marked = original?.copy(status = status) ?: AttendanceRecord(
+            subjectId = subjectId, sessionId = sessionId, date = date,
+            classType = ClassType.REGULAR, status = status,
+        )
+        if (original == null) insert(marked) else update(marked)
+        adjustClassCounts(subjectId, 1, if (status == AttendanceStatus.PRESENT) 1 else 0)
+        return QuickScheduledWrite(marked, original == null)
+    }
+
+    @Transaction
+    suspend fun undoQuickScheduled(write: QuickScheduledWrite): Boolean {
+        val record = write.record
+        if (record.classType != ClassType.REGULAR || record.sessionId == null ||
+            (record.status != AttendanceStatus.PRESENT && record.status != AttendanceStatus.ABSENT) ||
+            findById(record.id) != record
+        ) return false
+        if (write.inserted) delete(record) else update(record.copy(status = null))
+        adjustClassCounts(record.subjectId, -1, if (record.status == AttendanceStatus.PRESENT) -1 else 0)
+        return true
+    }
+
     @Query("UPDATE AttendanceRecords SET status = :status WHERE id = :id")
     suspend fun updateBulkStatus(id: UUID, status: AttendanceStatus)
 
@@ -138,3 +186,6 @@ interface AttendanceRecordDao {
     @Query("SELECT count(*) FROM AttendanceRecords WHERE subjectId = :subjectId AND status = 'PRESENT'")
     suspend fun countAttendedClasses(subjectId: UUID): Int
 }
+
+/** Exact row and prior-existence flag for one reversible scheduled mark. */
+data class QuickScheduledWrite(val record: AttendanceRecord, val inserted: Boolean)

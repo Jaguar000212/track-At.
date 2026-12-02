@@ -18,11 +18,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -57,7 +67,8 @@ internal fun Today(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val planning by viewModel.planning.collectAsStateWithLifecycle()
-    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda, planning, openBoard, addTask, addExam, logClass)
+    TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda,
+        planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -75,14 +86,43 @@ internal fun TodayContent(
     addTask: () -> Unit = {},
     addExam: () -> Unit = {},
     logClass: () -> Unit = {},
+    onQuickMark: (suspend (QuickScheduledTarget, AttendanceStatus) -> QuickScheduledWrite?)? = null,
+    onQuickUndo: (suspend (QuickScheduledWrite) -> Boolean)? = null,
 ) {
+    val scope = rememberCoroutineScope()
+    val feedback = remember { SnackbarHostState() }
+    var quickBusy by remember { mutableStateOf(false) }
+    val markedNotice = stringResource(R.string.today_quick_mark_saved)
+    val unavailable = stringResource(R.string.today_quick_mark_unavailable)
+    val undo = stringResource(R.string.quick_class_undo)
+    val cannotUndo = stringResource(R.string.quick_class_undo_failed)
+    fun mark(target: QuickScheduledTarget, status: AttendanceStatus) {
+        if (onQuickMark == null || onQuickUndo == null || quickBusy) return
+        quickBusy = true
+        scope.launch {
+            val written = try { onQuickMark(target, status) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+            finally { quickBusy = false }
+            if (written == null) feedback.showSnackbar(unavailable)
+            else if (feedback.showSnackbar(markedNotice, actionLabel = undo, withDismissAction = true) ==
+                SnackbarResult.ActionPerformed) {
+                val undone = try { onQuickUndo(written) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { false }
+                if (!undone) feedback.showSnackbar(cannotUndo)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("today-list"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val attendanceFocus = (state as? TodayState.Ready)?.attendanceFocus
+            val ready = state as? TodayState.Ready
+            val attendanceFocus = ready?.attendanceFocus
+            val quick = ready?.quickScheduled
             val daily = (planning as? TodayPlanning.Ready)?.takeIf { it.date == state.date }
             val hasBrief = attendanceFocus != null || daily?.dueTask != null || daily?.nextExam != null
             val showQuickStart = state is TodayState.Ready && !hasBrief
@@ -132,8 +172,22 @@ internal fun TodayContent(
                     MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
-                    Button(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.today_open_day_view))
+                    if (quick != null && onQuickMark != null && onQuickUndo != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = !quickBusy, onClick = { mark(quick, AttendanceStatus.PRESENT) },
+                                modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.today_present))
+                            }
+                            OutlinedButton(enabled = !quickBusy, onClick = { mark(quick, AttendanceStatus.ABSENT) },
+                                modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.today_absent))
+                            }
+                        }
+                        TextButton(onClick = openDayView) { Text(stringResource(R.string.today_open_day_view)) }
+                    } else {
+                        Button(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.today_open_day_view))
+                        }
                     }
                 }
             }
@@ -236,6 +290,7 @@ internal fun TodayContent(
                 }
             }
         }
+        SnackbarHost(feedback, Modifier.align(Alignment.BottomCenter))
     }
 }
 
