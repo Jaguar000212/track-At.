@@ -66,6 +66,7 @@ internal fun AgendaContent(
     observeCancellations: ((LocalDate, LocalDate) -> Flow<WeekCancellationState>)? = null,
     onShowClasses: ((Boolean) -> Unit)? = null,
 ) {
+    var showReview by rememberSaveable { mutableStateOf(false) }
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     val selected = LocalDate.ofEpochDay(selectedEpoch)
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
@@ -144,6 +145,27 @@ internal fun AgendaContent(
                 AgendaState.Loading -> item { CircularProgressIndicator() }
                 AgendaState.Error -> item { Text(stringResource(R.string.agenda_unavailable), color = MaterialTheme.colorScheme.error) }
                 is AgendaState.Ready -> {
+                    item {
+                        FilterChip(
+                            selected = showReview,
+                            onClick = { showReview = !showReview },
+                            label = { Text(stringResource(R.string.agenda_review_week)) },
+                        )
+                    }
+                    if (showReview) {
+                        val review = state.entries.review(days)
+                        item {
+                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    AgendaHeading(stringResource(R.string.agenda_review_week_heading))
+                                    Text(pluralStringResource(R.plurals.agenda_review_tasks, review.dueTasks, review.dueTasks))
+                                    Text(pluralStringResource(R.plurals.agenda_review_exams, review.datedExams, review.datedExams))
+                                    Text(pluralStringResource(R.plurals.agenda_review_undated, review.undated, review.undated))
+                                }
+                            }
+                        }
+                    }
                     item { AgendaHeading(full.format(selected)) }
                     val dated = state.entries.dated[selected].orEmpty()
                     val classes = if (showClasses) weekClasses[selected].orEmpty() else emptyList()
