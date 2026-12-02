@@ -46,6 +46,7 @@ def migration_changes(paths):
                                     "app/src/main/java/" + widget, "app/src/androidTest/java/" + widget))
                or path in {main + "AttendanceDatabase.kt", main + "CONSTANTS.kt",
                            main + "daos/AttendanceRecordDao.kt",
+                           test + "QuickAttendanceWriteTest.kt",
                            main + "daos/CampusBriefDao.kt",
                            main + "daos/SemesterDao.kt",
                            main + "daos/SubjectDao.kt",
