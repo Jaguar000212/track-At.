@@ -37,6 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalConfiguration
 import com.jaguar.attendancetracker.R
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -49,7 +50,8 @@ internal fun AgendaScreen(onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit, 
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showClasses by rememberSaveable { mutableStateOf(false) }
     val timetable = if (showClasses) viewModel.timetable.collectAsStateWithLifecycle(initialValue = null).value else null
-    AgendaContent(state, LocalDate.now(), onBack, onOpenItem, timetable, showClasses) { showClasses = it }
+    val observeWeek = remember(viewModel) { viewModel::observeCancellations }
+    AgendaContent(state, LocalDate.now(), onBack, onOpenItem, timetable, showClasses, observeWeek) { showClasses = it }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,6 +63,7 @@ internal fun AgendaContent(
     onOpenItem: (AgendaItem) -> Unit = {},
     timetable: WeekTimetable? = null,
     showClasses: Boolean = false,
+    observeCancellations: ((LocalDate, LocalDate) -> Flow<WeekCancellationState>)? = null,
     onShowClasses: ((Boolean) -> Unit)? = null,
 ) {
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
@@ -69,8 +72,17 @@ internal fun AgendaContent(
     val full = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
     val dayNumber = DateTimeFormatter.ofPattern("d", locale).withDecimalStyle(java.time.format.DecimalStyle.of(locale))
     val days = agendaWeek(selected, WeekFields.of(locale).firstDayOfWeek)
-    val weekClasses = remember(timetable, days, today) {
-        if (timetable == null) emptyMap() else days.associateWith { timetable.classes(it, today) }
+    val bounds = days.first() to days.last()
+    val watcher = remember(observeCancellations, showClasses, bounds) {
+        if (showClasses) observeCancellations?.invoke(bounds.first, bounds.second) else null
+    }
+    val cancels = androidx.compose.runtime.key(bounds) {
+        watcher?.collectAsStateWithLifecycle(initialValue = WeekCancellationState.Loading)?.value
+            ?: WeekCancellationState.Ready(emptySet())
+    }
+    val weekClasses = remember(timetable, days, today, cancels) {
+        if (timetable?.available != true || cancels !is WeekCancellationState.Ready) emptyMap()
+        else days.associateWith { timetable.classes(it, today, cancels.rows) }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -143,12 +155,17 @@ internal fun AgendaContent(
                             Text(stringResource(if (selected < today) R.string.agenda_past_classes
                                 else R.string.agenda_classes_preview))
                         }
-                        if (timetable == null) item { CircularProgressIndicator() }
+                        if (timetable == null || cancels == WeekCancellationState.Loading) {
+                            item { CircularProgressIndicator() }
+                        } else if (!timetable.available || cancels == WeekCancellationState.Unavailable) {
+                            item { Text(stringResource(R.string.agenda_classes_unavailable)) }
+                        }
                         items(classes, key = { "class-${it.id}" }) { row ->
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     Text(row.name, style = MaterialTheme.typography.titleMedium)
                                     Text(row.term, style = MaterialTheme.typography.bodyMedium)
+                                    if (row.cancelled) Text(stringResource(R.string.agenda_classes_cancelled))
                                 }
                             }
                         }

@@ -4,4 +4,6 @@
     <string name="agenda_class_heading">Weekly classes</string>
     <string name="agenda_classes_preview">Current timetable only. This preview does not mark attendance.</string>
     <string name="agenda_past_classes">Open Day View to see past attendance.</string>
+    <string name="agenda_classes_unavailable">Class status could not be checked for this week.</string>
+    <string name="agenda_classes_cancelled">Cancelled for this date</string>
 </resources>

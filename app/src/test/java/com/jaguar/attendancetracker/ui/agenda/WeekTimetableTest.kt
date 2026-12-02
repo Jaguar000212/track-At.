@@ -28,6 +28,11 @@ class WeekTimetableTest {
             mapOf(term.id to term),
         )
         assertEquals(listOf("First", "Second"), preview.classes(date, date).map { it.name })
+        val first = preview.classes(date, date).first()
+        val marked = preview.classes(date, date, setOf(WeekCancellation(first.id, date)))
+        assertEquals(listOf(true, false), marked.map { it.cancelled })
+        assertTrue(preview.classes(date, date, setOf(WeekCancellation(first.id, date.plusWeeks(1))))
+            .none { it.cancelled })
         assertTrue(preview.classes(date.minusWeeks(1), date).isEmpty())
         assertTrue(preview.classes(date.plusWeeks(1), date).isEmpty())
         assertTrue(preview.classes(date.plusDays(1), date).isEmpty())
