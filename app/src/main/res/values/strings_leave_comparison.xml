@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="leave_compare_keep">Keep this range for comparison</string>
+    <string name="leave_compare_range">Comparison range: %1$s to %2$s</string>
+    <string name="leave_compare_help">Change the dates and estimate misses for the new range. The comparison lasts only while this screen is open.</string>
+    <string name="leave_compare_clear">Clear comparison</string>
+    <string name="leave_compare_current">Current range</string>
+    <string name="leave_compare_outside">Comparison: course is outside the kept range.</string>
+    <string name="leave_compare_unknown">Comparison: not enough information.</string>
+    <string name="leave_compare_result">Comparison: %1$d of %2$d attended (%3$s)</string>
+</resources>
