@@ -42,14 +42,18 @@ import com.jaguar.attendancetracker.ui.today.Today
 import com.jaguar.attendancetracker.ui.timetableImport.TimetableStarterScreen
 
 @Composable
-fun Navigation(
+internal fun Navigation(
     navController: NavHostController,
     modifier: Modifier,
     quickCaptureEntry: NavBackStackEntry? = null,
     onQuickCaptureHandled: (NavBackStackEntry) -> Unit = {},
+    sharedCapture: Pair<NavBackStackEntry, SharedBoardDraft>? = null,
+    onSharedCaptureHandled: (NavBackStackEntry) -> Unit = {},
 ) {
     // NavHost remembers the graph builder. Its destination must observe updated request
     // state rather than closing over the request value from graph construction.
+    val latestSharedCapture = rememberUpdatedState(sharedCapture)
+    val latestSharedHandled = rememberUpdatedState(onSharedCaptureHandled)
     val latestCapture = rememberUpdatedState(quickCaptureEntry)
     val latestHandled = rememberUpdatedState(onQuickCaptureHandled)
     var entryAction by remember { mutableStateOf<Pair<NavBackStackEntry, PlannerEntryRequest>?>(null) }
@@ -144,6 +148,8 @@ fun Navigation(
                 onEntryHandled = { consume(entry) },
                 quickCapture = latestCapture.value == entry && current == entry,
                 onQuickCaptureHandled = { latestHandled.value(entry) },
+                sharedDraft = latestSharedCapture.value?.takeIf { it.first == entry && current == entry }?.second,
+                onSharedDraftHandled = { latestSharedHandled.value(entry) },
             )
         }
         composable(Destinations.DASHBOARD.route) {

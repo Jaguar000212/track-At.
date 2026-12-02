@@ -60,6 +60,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
 import com.jaguar.attendancetracker.navigation.PlannerEntryRequest
+import com.jaguar.attendancetracker.navigation.SharedBoardDraft
 
 private data class BoardEditor(
     val id: UUID? = null, val title: String = "", val dueDate: LocalDate? = null, val titleOnly: Boolean = false,
@@ -72,13 +73,16 @@ internal fun BoardScreen(
     entryRequest: PlannerEntryRequest? = null,
     onEntryHandled: () -> Unit = {},
     viewModel: BoardViewModel = hiltViewModel(),
+    sharedDraft: SharedBoardDraft? = null,
+    onSharedDraftHandled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val portable = remember(viewModel) {
         BoardPortabilityActions(viewModel::setPinned, viewModel::observeChecklist,
             viewModel::saveChecklist, viewModel::setChecklistDone)
     }
-    BoardContent(state, viewModel::save, viewModel::setDone, quickCapture, onQuickCaptureHandled, portable, entryRequest, onEntryHandled)
+    BoardContent(state, viewModel::save, viewModel::setDone, quickCapture, onQuickCaptureHandled, portable, entryRequest, onEntryHandled, sharedDraft = sharedDraft,
+        onSharedDraftHandled = onSharedDraftHandled)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -93,6 +97,8 @@ internal fun BoardContent(
     entryRequest: PlannerEntryRequest? = null,
     onEntryHandled: () -> Unit = {},
     today: LocalDate = LocalDate.now(),
+    sharedDraft: SharedBoardDraft? = null,
+    onSharedDraftHandled: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var showDone by rememberSaveable { mutableStateOf(false) }
@@ -101,7 +107,22 @@ internal fun BoardContent(
     var quickPinSaved by rememberSaveable { mutableStateOf(false) }
     var changing by remember { mutableStateOf<UUID?>(null) }
     var checklistParent by remember { mutableStateOf<UUID?>(null) }
+    var queuedShare by remember { mutableStateOf<String?>(null) }
+    var invalidShare by remember { mutableStateOf(false) }
     val loading = state is BoardState.Loading
+    LaunchedEffect(sharedDraft, loading) {
+        if (sharedDraft == null || loading) return@LaunchedEffect
+        val text = sharedDraft.title
+        if (text == null || state !is BoardState.Ready) {
+            invalidShare = true
+        } else if (editor == null && checklistParent == null) {
+            showDone = false
+            editor = BoardEditor(title = text)
+        } else {
+            queuedShare = text
+        }
+        onSharedDraftHandled()
+    }
     LaunchedEffect(entryRequest, loading) {
         if (entryRequest == null || loading) return@LaunchedEffect
         if (state is BoardState.Ready && editor == null && checklistParent == null) {
@@ -127,6 +148,17 @@ internal fun BoardContent(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
+            if (invalidShare) {
+                Text(stringResource(R.string.board_share_invalid), modifier = Modifier.padding(horizontal = 20.dp))
+                TextButton(onClick = { invalidShare = false }) { Text(stringResource(android.R.string.ok)) }
+            }
+            if (queuedShare != null && editor == null && checklistParent == null) {
+                TextButton(onClick = {
+                    val title = queuedShare
+                    queuedShare = null
+                    if (title != null) { showDone = false; editor = BoardEditor(title = title) }
+                }) { Text(stringResource(R.string.board_share_review)) }
+            }
             if (quickPinSaved) {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                     FlowRow(
