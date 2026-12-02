@@ -99,6 +99,7 @@ internal fun Navigation(
         composable(Destinations.TODAY.route) {
             QuickAttendanceHost(
                 onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } },
+                onImportTimetable = { navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true } },
             ) { openQuickClass ->
                 Today(
                     addTask = { openWithAction(Destinations.BOARD) },

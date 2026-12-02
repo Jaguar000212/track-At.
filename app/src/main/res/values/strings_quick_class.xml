@@ -13,4 +13,11 @@
     <string name="quick_class_undo">Undo</string>
     <string name="quick_class_undo_failed">Couldn’t undo. Check the class in Day View.</string>
     <string name="quick_class_save_failed">Couldn’t save this class. Check the course and try again.</string>
+    <string name="quick_setup_title">Add your first course</string>
+    <string name="quick_setup_guide">No timetable is needed. Save a course to return to Log class. Nothing is marked yet.</string>
+    <string name="quick_setup_term">Semester</string>
+    <string name="quick_setup_term_default">Semester 1</string>
+    <string name="quick_setup_no_term_for_date">No active semester covers this date. Go to Subjects to check your semesters.</string>
+    <string name="quick_setup_save">Save course</string>
+    <string name="quick_setup_failed">Could not save the course. Check the semester and course name.</string>
 </resources>

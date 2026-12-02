@@ -40,6 +40,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
+import com.jaguar.attendancetracker.backend.entities.Semester
+import com.jaguar.attendancetracker.ui.components.PlannerEditorGuide
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
@@ -53,6 +55,7 @@ import java.util.UUID
 @Composable
 internal fun QuickAttendanceHost(
     onAddSubject: () -> Unit,
+    onImportTimetable: () -> Unit,
     viewModel: QuickAttendanceViewModel = hiltViewModel(),
     content: @Composable (openEditor: () -> Unit) -> Unit,
 ) {
@@ -83,14 +86,18 @@ internal fun QuickAttendanceHost(
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
     }
     editorId?.let { id ->
-        val courses by viewModel.choices.collectAsStateWithLifecycle()
+        val courses by viewModel.choices.collectAsStateWithLifecycle(initialValue = null)
+        val terms by viewModel.termSnapshot.collectAsStateWithLifecycle()
         QuickClassDialog(
             id = id,
             courses = courses,
             result = result,
+            terms = terms?.map { it.semester },
+            onCreateCourse = viewModel::createFirstCourse,
             onSave = viewModel::save,
             onClose = { editorId = null; viewModel.clearResult() },
             onAddSubject = onAddSubject,
+            onImportTimetable = onImportTimetable,
         )
     }
 }
@@ -101,15 +108,29 @@ private fun QuickClassDialog(
     id: String,
     courses: List<QuickCourse>?,
     result: QuickSaveState,
+    terms: List<Semester>?,
+    onCreateCourse: suspend (UUID?, String, String, LocalDate) -> Boolean,
     onSave: (AttendanceRecord) -> Unit,
     onClose: () -> Unit,
     onAddSubject: () -> Unit,
+    onImportTimetable: () -> Unit,
 ) {
     var dateValue by rememberSaveable(id) { mutableStateOf(LocalDate.now().toString()) }
     val date = LocalDate.parse(dateValue)
     var subjectId by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var markIndex by rememberSaveable(id) { mutableStateOf(0) }
     var showDatePicker by rememberSaveable(id) { mutableStateOf(false) }
+    var settingUp by rememberSaveable(id) { mutableStateOf(false) }
+    if (settingUp) {
+        FirstCourseDialog(
+            terms = terms,
+            date = date,
+            onSetup = onCreateCourse,
+            onReturn = { settingUp = false },
+            onOpenDashboard = onAddSubject,
+        )
+        return
+    }
     val selected = if (subjectId == null) courses?.singleOrNull()
         else courses?.firstOrNull { it.id.toString() == subjectId }
     val saving = result == QuickSaveState.Saving || result is QuickSaveState.Saved
@@ -132,7 +153,12 @@ private fun QuickClassDialog(
                 }
                 when {
                     courses == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    courses.isEmpty() -> Text(stringResource(R.string.extra_no_eligible_subjects))
+                    courses.isEmpty() -> {
+                        Text(stringResource(R.string.extra_no_eligible_subjects))
+                        TextButton(onClick = onImportTimetable) {
+                            Text(stringResource(R.string.starter_title))
+                        }
+                    }
                     else -> {
                         val rows = courses.map { course ->
                             if (courses.count { it.name.equals(course.name, ignoreCase = true) } == 1) course.name
@@ -175,7 +201,7 @@ private fun QuickClassDialog(
         },
         confirmButton = {
             if (courses?.isEmpty() == true && !saving) {
-                TextButton(onClick = onAddSubject) { Text(stringResource(R.string.today_add_subject)) }
+                TextButton(onClick = { settingUp = true }) { Text(stringResource(R.string.today_add_subject)) }
             } else {
                 TextButton(enabled = selected != null && !saving, onClick = {
                     selected?.let {
@@ -213,6 +239,69 @@ private fun QuickClassDialog(
             },
         ) { DatePicker(picker) }
     }
+}
+
+@Composable
+private fun FirstCourseDialog(
+    terms: List<Semester>?,
+    date: LocalDate,
+    onSetup: suspend (UUID?, String, String, LocalDate) -> Boolean,
+    onReturn: () -> Unit,
+    onOpenDashboard: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var name by rememberSaveable { mutableStateOf("") }
+    val defaultName = stringResource(R.string.quick_setup_term_default)
+    var termName by rememberSaveable { mutableStateOf(defaultName) }
+    var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val eligible = terms.orEmpty().filter { it.startDate <= date && (it.endDate?.let { end -> date <= end } ?: true) }
+    val selected = if (chosenId == null) eligible.singleOrNull()
+        else eligible.firstOrNull { it.id.toString() == chosenId }
+    val newTerm = terms?.isEmpty() == true
+    val canSave = !busy && name.isNotBlank() && (selected != null || (newTerm && termName.isNotBlank()))
+    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onReturn() },
+        title = { Text(stringResource(R.string.quick_setup_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlannerEditorGuide(stringResource(R.string.planner_editor_optional), stringResource(R.string.quick_setup_guide))
+                if (newTerm) {
+                    OutlinedTextField(value = termName, onValueChange = { termName = it.take(100) },
+                        label = { Text(stringResource(R.string.quick_setup_term)) }, singleLine = true, enabled = !busy)
+                } else if (eligible.isNotEmpty()) {
+                    QuickPicker(stringResource(R.string.quick_setup_term), eligible.map {
+                        stringResource(R.string.quick_class_course_term, it.name, it.startDate.format(formatter))
+                    }, eligible.indexOf(selected), !busy, onSelect = { chosenId = eligible[it].id.toString() })
+                } else if (terms != null) {
+                    Text(stringResource(R.string.quick_setup_no_term_for_date))
+                    TextButton(enabled = !busy, onClick = onOpenDashboard) {
+                        Text(stringResource(R.string.today_open_dashboard))
+                    }
+                }
+                OutlinedTextField(value = name, onValueChange = { name = it.take(100) },
+                    label = { Text(stringResource(R.string.day_view_subject)) }, singleLine = true, enabled = !busy)
+                if (failed) Text(stringResource(R.string.quick_setup_failed), color = MaterialTheme.colorScheme.error)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = canSave, onClick = {
+                if (busy) return@TextButton
+                busy = true
+                scope.launch {
+                    val saved = onSetup(selected?.id, termName, name, date)
+                    busy = false
+                    if (saved) onReturn() else failed = true
+                }
+            }) { Text(stringResource(R.string.quick_setup_save)) }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onReturn) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
