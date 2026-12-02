@@ -109,7 +109,8 @@ fun DayHeader(
 @OptIn(ExperimentalAnimationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleView(
-    viewModel: ScheduleViewModel = hiltViewModel()
+    viewModel: ScheduleViewModel = hiltViewModel(),
+    onImportTimetable: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reorderError by viewModel.reorderError.collectAsStateWithLifecycle()
@@ -201,11 +202,16 @@ fun ScheduleView(
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (entries.isEmpty()) {
-                            Text(
-                                stringResource(R.string.timetable_empty),
-                                style = AppTypography.bodyMedium,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
+                            Column(
+                                modifier = Modifier.align(Alignment.Center).padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(stringResource(R.string.timetable_empty), style = AppTypography.bodyMedium)
+                                if (!isEditMode && onImportTimetable != null) {
+                                    Button(onClick = onImportTimetable) { Text(stringResource(R.string.starter_title)) }
+                                }
+                            }
                         } else {
                             Column(Modifier.fillMaxSize()) {
                                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -237,6 +243,12 @@ fun ScheduleView(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f).fillMaxWidth()
                                 ) {
+                                    if (!isEditMode && onImportTimetable != null) item(key = "starter_import") {
+                                        TextButton(onClick = onImportTimetable, modifier = Modifier.heightIn(min = 48.dp)) {
+                                            Text(stringResource(R.string.starter_title))
+                                        }
+                                    }
+
                                     entriesByDay.toSortedMap().forEach { (day, dayEntries) ->
                                         item(key = "header_$day") {
                                             DayHeader(

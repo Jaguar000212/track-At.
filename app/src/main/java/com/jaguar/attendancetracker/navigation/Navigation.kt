@@ -39,6 +39,7 @@ import com.jaguar.attendancetracker.ui.rollover.RolloverScreen
 import com.jaguar.attendancetracker.ui.quickAttendance.QuickAttendanceHost
 import com.jaguar.attendancetracker.ui.subject.Subject
 import com.jaguar.attendancetracker.ui.today.Today
+import com.jaguar.attendancetracker.ui.timetableImport.TimetableStarterScreen
 
 @Composable
 fun Navigation(
@@ -157,7 +158,14 @@ fun Navigation(
                 onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
         }
         composable(Destinations.SCHEDULE.route) {
-            ScheduleView()
+            ScheduleView(onImportTimetable = {
+                navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true }
+            })
+        }
+        composable(Destinations.TIMETABLE_IMPORT.route) {
+            TimetableStarterScreen(onCreateTerm = {
+                navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
+            })
         }
         composable(
             "${Destinations.SUBJECT.route}/{subjectId}", arguments = listOf(

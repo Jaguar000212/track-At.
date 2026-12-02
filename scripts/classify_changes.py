@@ -50,6 +50,8 @@ def migration_changes(paths):
                            main + "daos/CampusBriefDao.kt",
                            main + "daos/SemesterDao.kt",
                            main + "daos/SubjectDao.kt",
+                           "app/src/androidTest/java/com/jaguar/attendancetracker/ui/timetableImport/TimetableStarterImportTest.kt",
+                           "app/src/main/java/com/jaguar/attendancetracker/ui/timetableImport/TimetableStarterImport.kt",
                            main + "repositories/ScheduleRepository.kt",
                            main + "repositories/AttendanceRepository.kt",
                            main + "repositories/BulkAttendance.kt",

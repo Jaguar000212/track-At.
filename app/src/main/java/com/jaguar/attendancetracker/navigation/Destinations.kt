@@ -25,5 +25,6 @@ enum class Destinations(
     EXAMS(R.string.exams_title, Icons.Outlined.Check, "/exams", false),
     TERM_ROLLOVER(R.string.rollover_title, Icons.Outlined.Check, "/term-rollover", false),
     PLANNER_BACKUP(R.string.planner_backup_title, Icons.Outlined.Settings, "/planner-backup", false),
+    TIMETABLE_IMPORT(R.string.starter_title, Icons.Outlined.Check, "/timetable-import", false),
     HELP(R.string.nav_help, Icons.Outlined.Settings, "/help", false)
 }
