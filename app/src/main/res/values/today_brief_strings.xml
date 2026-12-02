@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="today_brief_heading">Needs your attention</string>
+    <string name="today_brief_heading">Next up</string>
     <string name="today_brief_attendance">Class to mark</string>
     <string name="today_brief_overdue">Overdue task · %1$s</string>
     <string name="today_brief_due">Task due · %1$s</string>

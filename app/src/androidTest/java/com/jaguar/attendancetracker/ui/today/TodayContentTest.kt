@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -181,7 +182,10 @@ class TodayContentTest {
         } }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val list = compose.onNodeWithTag("today-list")
-        for (id in listOf(R.string.board_add, R.string.exams_add, R.string.today_log_class)) {
+        val logClassTitle = context.getString(R.string.today_log_class)
+        compose.onAllNodes(hasText(logClassTitle)).assertCountEquals(1)
+        compose.onNodeWithText(logClassTitle).assertIsDisplayed().performClick()
+        for (id in listOf(R.string.board_add, R.string.exams_add)) {
             val title = context.getString(id)
             list.performScrollToNode(hasText(title))
             compose.onNodeWithText(title).performClick()
