@@ -65,6 +65,8 @@ internal fun LeaveScreen(viewModel: LeaveViewModel = hiltViewModel()) {
 
 private enum class LeaveDateField { START, END }
 
+private data class LeaveComparisonDraft(val range: LeaveDateRange, val misses: Map<java.util.UUID, String>)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LeaveContent(state: LeaveScreenState, today: LocalDate) {
@@ -72,6 +74,13 @@ internal fun LeaveContent(state: LeaveScreenState, today: LocalDate) {
     var choosing by remember { mutableStateOf<LeaveDateField?>(null) }
     // Ephemeral per date range; never store private scenarios in SavedState or Room.
     val manual = remember(range) { mutableStateMapOf<java.util.UUID, String>() }
+    var comparison by remember(today) { mutableStateOf<LeaveComparisonDraft?>(null) }
+    val savedComparison = comparison
+    val comparisonFacts = remember(state, savedComparison, today) {
+        val snapshot = (state as? LeaveScreenState.Ready)?.snapshot
+        if (snapshot == null || savedComparison == null) emptyMap() else
+            leaveFacts(snapshot, savedComparison.range, today).subjects.associateBy { it.subject.id }
+    }
     val facts = remember(state, range, today) {
         (state as? LeaveScreenState.Ready)?.let { leaveFacts(it.snapshot, range, today) }
     }
@@ -108,8 +117,27 @@ internal fun LeaveContent(state: LeaveScreenState, today: LocalDate) {
                     item { LeaveSection(R.string.leave_attendance) }
                     item { Text(stringResource(R.string.leave_coverage)) }
                     if (facts.subjects.isEmpty()) item { Text(stringResource(R.string.leave_no_subjects)) }
+                    if (facts.subjects.isNotEmpty()) item {
+                        if (savedComparison == null) {
+                            OutlinedButton(onClick = { comparison = LeaveComparisonDraft(range, manual.toMap()) }) {
+                                Text(stringResource(R.string.leave_compare_keep))
+                            }
+                        } else {
+                            Text(stringResource(R.string.leave_compare_range,
+                                savedComparison.range.first.displayDate(), savedComparison.range.last.displayDate()))
+                            Text(stringResource(R.string.leave_compare_help))
+                            TextButton(onClick = { comparison = null }) {
+                                Text(stringResource(R.string.leave_compare_clear))
+                            }
+                        }
+                    }
                     items(facts.subjects, key = { "subject-${it.subject.id}" }) { subject ->
-                        LeaveSubjectCard(subject, range, today, manual[subject.subject.id].orEmpty()) {
+                        val earlier = savedComparison?.let { draft ->
+                            val initial = comparisonFacts[subject.subject.id] ?: return@let LeaveComparison.NotInRange
+                            val estimate = initial.estimate(draft.range, today, draft.misses[subject.subject.id]?.toIntOrNull())
+                            LeaveComparison.Available(estimate)
+                        }
+                        LeaveSubjectCard(subject, range, today, manual[subject.subject.id].orEmpty(), earlier) {
                             manual[subject.subject.id] = it
                         }
                     }
@@ -170,9 +198,15 @@ private fun LeaveSection(label: Int) {
         modifier = Modifier.semantics { heading() })
 }
 
+private sealed interface LeaveComparison {
+    data object NotInRange : LeaveComparison
+    data class Available(val projection: LeaveProjection) : LeaveComparison
+}
+
 @Composable
 private fun LeaveSubjectCard(
-    facts: LeaveSubjectFacts, range: LeaveDateRange, today: LocalDate, input: String, changeInput: (String) -> Unit,
+    facts: LeaveSubjectFacts, range: LeaveDateRange, today: LocalDate, input: String,
+    comparison: LeaveComparison?, changeInput: (String) -> Unit,
 ) {
     val manual = input.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
     val invalid = input.isNotEmpty() && manual == null
@@ -219,6 +253,16 @@ private fun LeaveSubjectCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(stringResource(R.string.leave_projection_heading), style = MaterialTheme.typography.labelLarge)
+                if (comparison != null) {
+                    val previous = (comparison as? LeaveComparison.Available)?.projection
+                    Text(when {
+                        comparison == LeaveComparison.NotInRange -> stringResource(R.string.leave_compare_outside)
+                        previous is LeaveProjection.Estimate -> stringResource(R.string.leave_compare_result,
+                            previous.after.attended, previous.after.total, previous.after.percent())
+                        else -> stringResource(R.string.leave_compare_unknown)
+                    })
+                    Text(stringResource(R.string.leave_compare_current), style = MaterialTheme.typography.labelLarge)
+                }
                 Text(result)
                 if (estimate is LeaveProjection.Estimate && !invalid) {
                     Text(stringResource(R.string.leave_projected_rate, estimate.after.percent(), estimate.plannedMisses))
