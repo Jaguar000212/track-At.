@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starter_title">Import timetable</string>
+    <string name="starter_guide_title">Start with your weekly schedule</string>
+    <string name="starter_guide">Copy a prompt for an assistant of your choice. Share only a redacted timetable, never your backup. Bring the JSON back here to review. Track-At does not send your file.</string>
+    <string name="starter_copy">Copy starter prompt</string>
+    <string name="starter_choose">Choose JSON file</string>
+    <string name="starter_need_term">Create an active semester before importing a timetable.</string>
+    <string name="starter_choose_term">Choose semester</string>
+    <string name="starter_term_label">%1$s · %2$s</string>
+    <string name="starter_start">Start date: %1$s</string>
+    <string name="starter_unresolved">Unclear entries, not imported</string>
+    <string name="starter_courses">Courses in the file: %1$d</string>
+    <string name="starter_slot_label">%1$s · %2$d · %3$s</string>
+    <string name="starter_review">Review changes</string>
+    <string name="starter_review_row">%1$s: %2$s</string>
+    <string name="starter_add">Add</string>
+    <string name="starter_reuse">Keep existing</string>
+    <string name="starter_ambiguous">Skip: multiple courses match</string>
+    <string name="starter_paused">Skip: course is paused</string>
+    <string name="starter_edit_selection">Change selection</string>
+    <string name="starter_apply">Confirm import</string>
+    <string name="starter_applied">Timetable imported. Existing classes and marks were not changed.</string>
+    <string name="starter_nothing">No changes to add.</string>
+    <string name="starter_stale">The semester or timetable changed. Review again before importing.</string>
+    <string name="starter_picker_unavailable">No file picker is available on this device.</string>
+    <string name="starter_invalid_file">Could not read this timetable JSON. Check the format, then choose the file again.</string>
+    <string name="starter_ineligible">Choose an active semester and a start date within it.</string>
+    <string name="starter_apply_failed">Could not import the timetable. No changes were applied.</string>
+    <string name="starter_copyable_prompt">"Convert my redacted timetable to a Track-At weekly timetable starter. Return only a UTF-8 JSON file named timetable.json, with exactly these fields: {\"format\":\"track-at-timetable\",\"version\":1,\"courses\":[{\"key\":\"math\",\"name\":\"Math\"}],\"slots\":[{\"course\":\"math\",\"weekday\":1,\"order\":1}],\"unresolved\":[]}. Replace this example with the actual courses and slots. Use Monday=1 through Sunday=7, course keys of 1 to 32 lowercase ASCII letters, digits, underscores or hyphens starting with a letter, and order 1 to 20 for the position within each day. Use each day and order pair once. If a row is unclear, put a short note in unresolved and omit that row instead of guessing. Do not include any personal identifiers, attendance, clock times, rotating weeks, or data from a backup."</string>
+</resources>

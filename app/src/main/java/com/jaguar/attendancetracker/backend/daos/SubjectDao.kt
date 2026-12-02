@@ -53,6 +53,9 @@ interface SubjectDao {
     @Query("SELECT * FROM Subjects")
     fun getAll(): Flow<List<Subject>>
 
+    @Query("SELECT * FROM Subjects WHERE semesterId = :semesterId")
+    suspend fun readInSemester(semesterId: UUID): List<Subject>
+
     @Query("SELECT * FROM Subjects WHERE id = :subjectId")
     suspend fun getOne(subjectId: UUID): Subject
 
