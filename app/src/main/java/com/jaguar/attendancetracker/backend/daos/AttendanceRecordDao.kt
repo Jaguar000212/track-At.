@@ -44,6 +44,41 @@ interface AttendanceRecordDao {
         return true
     }
 
+    @Query("SELECT * FROM AttendanceRecords WHERE id = :id")
+    suspend fun findById(id: UUID): AttendanceRecord?
+
+    @Query("""
+        UPDATE Subjects SET totalClasses = totalClasses + :total,
+            attendedClasses = attendedClasses + :present WHERE id = :id
+    """)
+    suspend fun adjustClassCounts(id: UUID, total: Int, present: Int)
+
+    /** One confirmed manual log, including its optional mark and cached counts. */
+    @Transaction
+    suspend fun insertManualClass(record: AttendanceRecord): Boolean {
+        require(record.classType == ClassType.EXTRA && record.sessionId == null)
+        require(record.status != AttendanceStatus.CANCELLED)
+        findById(record.id)?.let { return it == record }
+        if (!insertOperational(record)) return false
+        if (record.status != null) {
+            adjustClassCounts(record.subjectId, 1, if (record.status == AttendanceStatus.PRESENT) 1 else 0)
+        }
+        return true
+    }
+
+    /** Don't undo a row that has been edited, or another extra on the same day. */
+    @Transaction
+    suspend fun undoManualClass(record: AttendanceRecord): Boolean {
+        if (record.classType != ClassType.EXTRA || record.sessionId != null ||
+            record.status == AttendanceStatus.CANCELLED || findById(record.id) != record
+        ) return false
+        delete(record)
+        if (record.status != null) {
+            adjustClassCounts(record.subjectId, -1, if (record.status == AttendanceStatus.PRESENT) -1 else 0)
+        }
+        return true
+    }
+
     @Query("UPDATE AttendanceRecords SET status = :status WHERE id = :id")
     suspend fun updateBulkStatus(id: UUID, status: AttendanceStatus)
 

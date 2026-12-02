@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_class_title">Log class</string>
+    <string name="quick_class_date">Date: %1$s</string>
+    <string name="quick_class_course_term">%1$s (%2$s)</string>
+    <string name="quick_class_course_term_date">%1$s (%2$s, %3$s)</string>
+    <string name="quick_class_mark">Attendance (optional)</string>
+    <string name="quick_class_unmarked">Leave unmarked</string>
+    <string name="quick_class_present">Present</string>
+    <string name="quick_class_absent">Absent</string>
+    <string name="quick_class_save">Save class</string>
+    <string name="quick_class_saved">Class logged</string>
+    <string name="quick_class_undo">Undo</string>
+    <string name="quick_class_undo_failed">Couldn’t undo. Check the class in Day View.</string>
+    <string name="quick_class_save_failed">Couldn’t save this class. Check the course and try again.</string>
+</resources>
