@@ -27,11 +27,13 @@ import com.jaguar.attendancetracker.navigation.Destinations
 import com.jaguar.attendancetracker.navigation.Navigation
 import com.jaguar.attendancetracker.ui.components.BottomBar
 import com.jaguar.attendancetracker.ui.components.Header
+import com.jaguar.attendancetracker.ui.launcher.refreshPlannerShortcuts
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import com.jaguar.attendancetracker.ui.theme.UITheme
 import com.jaguar.attendancetracker.ui.widget.CampusBriefRefresh
 import com.jaguar.attendancetracker.ui.widget.OPEN_CAMPUS_BRIEF_TODAY
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -59,6 +61,11 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         // Quick Pin is a live tap, not a request to persist or replay after recreation.
         outState.putString(PENDING_SHORTCUT, launchShortcut?.takeUnless { it == Destinations.BOARD }?.name)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) { refreshPlannerShortcuts(applicationContext) }
     }
 
     override fun onStop() {
