@@ -42,6 +42,7 @@ fun SessionCard(
     onCancel: () -> Unit,
 ) {
     val extra = record.classType == ClassType.EXTRA
+    var confirmingMarked by rememberSaveable(record.id.toString(), record.status?.name) { mutableStateOf(false) }
     var removing by rememberSaveable(record.id.toString()) { mutableStateOf(false) }
     ElevatedCard(
         modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -71,13 +72,33 @@ fun SessionCard(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.attendance_absent)) }
                 TextButton(
-                    onClick = { if (extra) removing = true else onCancel() },
+                    onClick = {
+                        when {
+                            extra -> removing = true
+                            record.status == AttendanceStatus.PRESENT || record.status == AttendanceStatus.ABSENT ->
+                                confirmingMarked = true
+                            else -> onCancel()
+                        }
+                    },
                     enabled = extra || record.status != AttendanceStatus.CANCELLED,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(if (extra) R.string.attendance_remove_extra else R.string.attendance_cancel_regular)) }
             }
         }
     }
+    if (confirmingMarked) AlertDialog(
+        onDismissRequest = { confirmingMarked = false },
+        title = { Text(stringResource(R.string.attendance_cancel_marked_title, subject.name)) },
+        text = { Text(stringResource(R.string.attendance_cancel_marked_detail)) },
+        confirmButton = {
+            TextButton(onClick = { confirmingMarked = false; onCancel() }) {
+                Text(stringResource(R.string.attendance_cancel_regular))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmingMarked = false }) { Text(stringResource(R.string.attendance_keep_mark)) }
+        },
+    )
     if (removing) AlertDialog(
         onDismissRequest = { removing = false },
         title = { Text(stringResource(R.string.attendance_remove_extra_title, subject.name)) },
