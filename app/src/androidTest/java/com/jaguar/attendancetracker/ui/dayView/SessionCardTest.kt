@@ -2,6 +2,7 @@ package com.jaguar.attendancetracker.ui.dayView
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -34,13 +35,14 @@ class SessionCardTest {
         val regular = AttendanceRecord(
             subjectId = subject.id, sessionId = null, date = date, status = null, classType = ClassType.REGULAR,
         )
+        val regularStatus = mutableStateOf<AttendanceStatus?>(null)
         val extra = regular.copy(id = UUID.randomUUID(), classType = ClassType.EXTRA, status = AttendanceStatus.PRESENT)
         var regularActions = 0
         var extraActions = 0
         val context = compose.activity
         compose.setContent {
             Column {
-                SessionCard(regular, subject, onPresent = {}, onAbsent = {}, onCancel = { regularActions++ })
+                SessionCard(regular.copy(status = regularStatus.value), subject, onPresent = {}, onAbsent = {}, onCancel = { regularActions++ })
                 SessionCard(extra, subject, onPresent = {}, onAbsent = {}, onCancel = { extraActions++ })
             }
         }
@@ -56,6 +58,17 @@ class SessionCardTest {
         // Scope the positive action to the dialog, not the button under it.
         compose.onNode(hasText(remove) and
             hasAnyAncestor(isDialog())).performClick()
-        compose.runOnIdle { assertEquals(1, extraActions) }
+        compose.runOnIdle {
+            assertEquals(1, extraActions)
+            regularStatus.value = AttendanceStatus.PRESENT
+        }
+        val regularLabel = context.getString(R.string.attendance_cancel_regular)
+        compose.onNodeWithText(regularLabel).performClick()
+        compose.onNodeWithText(context.getString(R.string.attendance_cancel_marked_detail)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.attendance_keep_mark)).performClick()
+        compose.runOnIdle { assertEquals(1, regularActions) }
+        compose.onNodeWithText(regularLabel).performClick()
+        compose.onNode(hasText(regularLabel) and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals(2, regularActions) }
     }
 }

@@ -9,7 +9,10 @@
     <string name="attendance_session_summary">%1$s · %2$s</string>
     <string name="attendance_room">Room: %s</string>
     <string name="attendance_instructor">Instructor: %s</string>
-    <string name="attendance_cancel_regular">Cancel class</string>
+    <string name="attendance_cancel_regular">Cancel for this date</string>
+    <string name="attendance_cancel_marked_title">Cancel %s for this date?</string>
+    <string name="attendance_cancel_marked_detail">This replaces the attendance mark for this date with Cancelled. Other classes and the weekly timetable stay the same.</string>
+    <string name="attendance_keep_mark">Keep attendance mark</string>
     <string name="attendance_remove_extra">Remove extra class</string>
     <string name="attendance_remove_extra_title">Remove extra class for %s?</string>
     <string name="attendance_remove_extra_detail">This removes this class and any attendance mark on it. Your regular timetable is unchanged.</string>
@@ -44,7 +47,7 @@
     <string name="timetable_load_failed">Could not load the timetable.</string>
     <string name="timetable_remove_slot">Remove timetable slot</string>
     <string name="timetable_remove_slot_named">Remove timetable slot for %s</string>
-    <string name="timetable_remove_slot_detail">This stops the slot from adding new classes. Existing attendance records are kept.</string>
+    <string name="timetable_remove_slot_detail">This changes the weekly timetable. Future classes are no longer added from this slot. Existing attendance stays. To cancel just one date, use Day View.</string>
     <string name="terms_delete_title">Permanently delete %s?</string>
     <string name="terms_delete_detail">This permanently removes the semester, its subjects, attendance and timetable. To keep the records instead, go back and choose Archive semester.</string>
     <string name="terms_delete_permanently">Delete permanently</string>
