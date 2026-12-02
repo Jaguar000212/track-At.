@@ -19,6 +19,7 @@ enum class Destinations(
     SUBJECT(R.string.nav_subject, Icons.AutoMirrored.Outlined.List, "/subject", false),
     SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, "/settings", false),
     IM_EXPORT(R.string.nav_import_export, Icons.Outlined.Settings, "/im-export", false),
+    GRADES(R.string.grades_title, Icons.Outlined.Check, "/grades", false),
     INSIGHTS(R.string.insights_title, Icons.Outlined.Check, "/insights", false),
     LEAVE(R.string.leave_title, Icons.Outlined.Check, "/leave", false),
     EXAMS(R.string.exams_title, Icons.Outlined.Check, "/exams", false),

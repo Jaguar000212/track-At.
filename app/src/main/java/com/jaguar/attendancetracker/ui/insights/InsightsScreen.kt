@@ -48,13 +48,16 @@ import java.time.format.FormatStyle
 import java.util.UUID
 
 @Composable
-internal fun InsightsScreen(viewModel: InsightsViewModel = hiltViewModel()) {
+internal fun InsightsScreen(
+    viewModel: InsightsViewModel = hiltViewModel(),
+    onOpenGrades: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    InsightsContent(state)
+    InsightsContent(state, onOpenGrades)
 }
 
 @Composable
-internal fun InsightsContent(state: InsightsState) {
+internal fun InsightsContent(state: InsightsState, onOpenGrades: (() -> Unit)? = null) {
     var selectedId by remember { mutableStateOf<UUID?>(null) }
     var choosing by remember { mutableStateOf(false) }
     val ready = state as? InsightsState.Ready
@@ -83,6 +86,9 @@ internal fun InsightsContent(state: InsightsState) {
                         Text(stringResource(R.string.insights_intro))
                     }
                 }
+            }
+            if (onOpenGrades != null) item {
+                OutlinedButton(onClick = onOpenGrades) { Text(stringResource(R.string.grades_title)) }
             }
             when (state) {
                 InsightsState.Loading -> item { CircularProgressIndicator() }
