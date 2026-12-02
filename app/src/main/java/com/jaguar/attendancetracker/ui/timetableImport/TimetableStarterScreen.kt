@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -63,7 +64,11 @@ internal fun TimetableStarterScreen(
     viewModel: TimetableStarterViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
-    val terms by viewModel.terms.collectAsStateWithLifecycle(initialValue = emptyList())
+    val availableTerms by viewModel.terms.collectAsStateWithLifecycle(initialValue = null)
+    val terms = availableTerms.orEmpty()
+    val firstSemester = availableTerms?.isEmpty() == true
+    val defaultTerm = stringResource(R.string.quick_setup_term_default)
+    var firstTermName by rememberSaveable { mutableStateOf(defaultTerm) }
     var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = terms.firstOrNull { it.id.toString() == chosenId } ?: terms.singleOrNull()
     var excluded by rememberSaveable(state.file) { mutableStateOf(arrayListOf<Int>()) }
@@ -110,8 +115,21 @@ internal fun TimetableStarterScreen(
             state.message?.let { item { Text(stringResource(it)) } }
             if (file != null) {
                 item {
-                    if (terms.isEmpty()) {
-                        Text(stringResource(R.string.starter_need_term))
+                    if (availableTerms == null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (firstSemester) {
+                        Text(stringResource(R.string.starter_first_semester))
+                        OutlinedTextField(
+                            value = firstTermName, onValueChange = {
+                                firstTermName = it.take(100)
+                                viewModel.clearReview()
+                            }, enabled = !state.busy, singleLine = true,
+                            label = { Text(stringResource(R.string.quick_setup_term)) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedButton(enabled = !state.busy, onClick = { datePicker = true }) {
+                            Text(stringResource(R.string.starter_start, date.format(dateFormat)))
+                        }
                         TextButton(enabled = !state.busy, onClick = onCreateTerm) {
                             Text(stringResource(R.string.today_open_dashboard))
                         }
@@ -161,12 +179,22 @@ internal fun TimetableStarterScreen(
                         }
                     }
                     item {
-                        Button(enabled = !state.busy && selected != null, onClick = {
-                            selected?.let { viewModel.preview(it.id, date, file.slots.filter { row -> row.selectionKey() !in excluded }) }
-                        }) { Text(stringResource(R.string.starter_review)) }
+                        Button(enabled = !state.busy && (selected != null || (firstSemester && firstTermName.isNotBlank())),
+                            onClick = {
+                                viewModel.preview(
+                                    selected?.id, date, file.slots.filter { it.selectionKey() !in excluded },
+                                    newTermName = firstTermName,
+                                )
+                            }) { Text(stringResource(R.string.starter_review)) }
                     }
                 } else {
-                    item { Text(stringResource(R.string.starter_review), style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        Text(stringResource(R.string.starter_review), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(
+                            if (review.createsTerm) R.string.starter_create_named_semester else R.string.starter_target_semester,
+                            review.term.name, review.start.format(dateFormat),
+                        ))
+                    }
                     items(review.courses, key = { it.course.key }) { row ->
                         Text(stringResource(R.string.starter_review_row, row.course.name, stringResource(when (row.action) {
                             StarterCourseAction.ADD -> R.string.starter_add
