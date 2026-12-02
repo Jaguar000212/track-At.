@@ -2,6 +2,7 @@ package com.jaguar.attendancetracker.ui.insights
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -85,6 +86,12 @@ class InsightsScreenTest {
         list.performScrollToNode(hasText(window))
         compose.onNodeWithText(window).assertIsDisplayed()
         val rate = r.getString(R.string.insights_rate, percent, 1L, 2L)
+        list.performScrollToNode(hasText(rate))
+        compose.onNodeWithText(rate).assertIsDisplayed()
+
+        val numbersOnly = r.getString(R.string.insights_numbers_only)
+        list.performScrollToNode(hasText(numbersOnly))
+        compose.onNodeWithText(numbersOnly).performClick().assertIsSelected()
         list.performScrollToNode(hasText(rate))
         compose.onNodeWithText(rate).assertIsDisplayed()
 
