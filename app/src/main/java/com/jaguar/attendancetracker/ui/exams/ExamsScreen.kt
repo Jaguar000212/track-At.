@@ -100,8 +100,44 @@ internal fun ExamsScreen(
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    var calendarExam by remember { mutableStateOf<Exam?>(null) }
+    var calendarUnavailable by remember { mutableStateOf(false) }
     ExamsContent(state, draft, viewModel::edit, viewModel::change, viewModel::cancel, viewModel::save,
-        reminder = reminder, openReminder = viewModel::openReminder)
+        reminder = reminder, openReminder = viewModel::openReminder, openCalendar = { calendarExam = it })
+    calendarExam?.let { exam ->
+        AlertDialog(
+            onDismissRequest = { calendarExam = null },
+            title = { Text(stringResource(R.string.exam_calendar_action)) },
+            text = { Text(stringResource(R.string.exam_calendar_explain)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    calendarExam = null
+                    val latest = (state as? ExamsState.Ready)?.exams?.firstOrNull { it.id == exam.id }
+                    if (latest == null || latest.title != exam.title || latest.date != exam.date) {
+                        calendarUnavailable = true
+                    } else {
+                        try {
+                            examCalendarDraft(latest)?.let(context::startActivity)
+                        } catch (_: ActivityNotFoundException) {
+                            calendarUnavailable = true
+                        } catch (_: SecurityException) {
+                            calendarUnavailable = true
+                        }
+                    }
+                }) { Text(stringResource(R.string.exam_calendar_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { calendarExam = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+    if (calendarUnavailable) AlertDialog(
+        onDismissRequest = { calendarUnavailable = false },
+        title = { Text(stringResource(R.string.exam_calendar_unavailable)) },
+        confirmButton = {
+            TextButton(onClick = { calendarUnavailable = false }) { Text(stringResource(android.R.string.ok)) }
+        },
+    )
     reminder.editor?.let { editor ->
         ExamReminderDialog(
             editor = editor,
@@ -150,6 +186,7 @@ internal fun ExamsContent(
     reminder: ReminderUiState = ReminderUiState(),
     openReminder: ((Exam) -> Unit)? = null,
     today: LocalDate = LocalDate.now(),
+    openCalendar: ((Exam) -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -202,7 +239,8 @@ internal fun ExamsContent(
                             ExamCard(exam, terms[exam.semesterId], today, edit = { edit(exam) },
                                 reminderAction = openReminder?.let { action -> { action(exam) } },
                                 status = reminder.statusFor(exam),
-                                reminderEnabled = !reminder.opening && !reminder.statusUnavailable)
+                                reminderEnabled = !reminder.opening && !reminder.statusUnavailable,
+                                calendar = openCalendar?.let { action -> { action(exam) } })
                         }
                     }
                     if (undated.isNotEmpty()) {
@@ -218,7 +256,8 @@ internal fun ExamsContent(
                             ExamCard(exam, terms[exam.semesterId], today, edit = { edit(exam) },
                                 status = status,
                                 reminderAction = openReminder?.takeIf { status != null }?.let { action -> { action(exam) } },
-                                reminderEnabled = !reminder.opening && !reminder.statusUnavailable)
+                                reminderEnabled = !reminder.opening && !reminder.statusUnavailable,
+                                calendar = openCalendar?.let { action -> { action(exam) } })
                         }
                     }
                 }
@@ -243,6 +282,7 @@ private fun ExamCard(
     exam: Exam, semester: Semester?, today: LocalDate, edit: () -> Unit, reminderAction: (() -> Unit)? = null,
     status: com.jaguar.attendancetracker.backend.reminders.ReminderStatus? = null,
     reminderEnabled: Boolean = true,
+    calendar: (() -> Unit)? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -281,6 +321,12 @@ private fun ExamCard(
                 TextButton(onClick = reminderAction, enabled = reminderEnabled, modifier = Modifier.semantics {
                     contentDescription = label
                 }) { Text(stringResource(R.string.exam_reminder_action)) }
+            }
+            if (calendar != null && date != null) {
+                val label = stringResource(R.string.exam_calendar_named, exam.title)
+                TextButton(onClick = calendar, modifier = Modifier.semantics { contentDescription = label }) {
+                    Text(stringResource(R.string.exam_calendar_action))
+                }
             }
             val editLabel = stringResource(R.string.exams_edit_named, exam.title)
             TextButton(onClick = edit, modifier = Modifier.semantics { contentDescription = editLabel }) {
