@@ -7,9 +7,11 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.SessionRecord
 import com.jaguar.attendancetracker.backend.entities.SessionsWithSubject
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 import java.util.UUID
 
 @Dao
@@ -80,6 +82,16 @@ interface SessionRecordDao {
 
     @Delete
     suspend fun delete(record: SessionRecord)
+
+    @Query("""
+        SELECT a.* FROM AttendanceRecords a WHERE a.date BETWEEN :first AND :last
+           AND a.status = 'CANCELLED' AND a.sessionId IS NOT NULL AND a.classType = 'REGULAR'
+           AND NOT EXISTS (
+             SELECT 1 FROM AttendanceRecords b WHERE b.date = a.date AND b.sessionId = a.sessionId
+                 AND b.status IN ('PRESENT', 'ABSENT')
+           )
+    """)
+    fun observeCancelledOccurrences(first: LocalDate, last: LocalDate): Flow<List<AttendanceRecord>>
 
     @Query("SELECT * FROM SessionRecords")
     fun getAll(): Flow<List<SessionRecord>>
