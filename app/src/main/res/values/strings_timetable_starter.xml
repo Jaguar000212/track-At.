@@ -5,7 +5,9 @@
     <string name="starter_guide">Copy a prompt for an assistant of your choice. Share only a redacted timetable, never your backup. Bring the JSON back here to review. Track-At does not send your file.</string>
     <string name="starter_copy">Copy starter prompt</string>
     <string name="starter_choose">Choose JSON file</string>
-    <string name="starter_need_term">Create an active semester before importing a timetable.</string>
+    <string name="starter_first_semester">Name your first semester. It won’t be created until you confirm the import.</string>
+    <string name="starter_create_named_semester">Create %1$s starting %2$s</string>
+    <string name="starter_target_semester">Add to %1$s starting %2$s</string>
     <string name="starter_choose_term">Choose semester</string>
     <string name="starter_term_label">%1$s · %2$s</string>
     <string name="starter_start">Start date: %1$s</string>

@@ -22,6 +22,7 @@ internal data class TimetableStarterPreview(
     val courses: List<StarterCourseReview>,
     val slots: List<StarterSlotReview>,
     val unresolved: List<String>,
+    val createsTerm: Boolean = false,
 ) {
     val hasChanges get() = courses.any { it.action == StarterCourseAction.ADD } ||
         slots.any { it.action == StarterSlotAction.ADD }
@@ -50,6 +51,37 @@ internal class TimetableStarterImport(private val db: AttendanceDatabase) {
                 if (!preview.hasChanges) return@apply TimetableStarterResult.NOTHING_TO_ADD
                 val dao = db.plannerRestoreDao()
                 if (plan.subjects.isNotEmpty()) dao.insertSubjects(plan.subjects)
+                if (plan.slots.isNotEmpty()) dao.insertSchedule(plan.slots)
+                TimetableStarterResult.APPLIED
+            }
+        }
+    }
+
+    /** First-run path: a new term is only persisted with the confirmed import. */
+    suspend fun prepareFirstSemester(
+        starter: TimetableStarter,
+        termName: String,
+        start: LocalDate,
+    ): PreparedTimetableStarter? = db.withTransaction {
+        val name = termName.trim()
+        if (name.isEmpty() || name.length > 100 || db.plannerRestoreDao().semesters().any { !it.isArchived }) {
+            return@withTransaction null
+        }
+        val term = Semester(name = name, startDate = start, endDate = null)
+        val weekdays = starter.slots.map { it.weekday }.toSet()
+        suspend fun readOrder() = if (weekdays.isEmpty()) emptyList() else
+            db.sessionRecordDao().readTimetableOrder(weekdays).sortedBy { it.session.id }
+        val baseline = ImportBaseline(term, emptyList(), readOrder())
+        val plan = buildPlan(starter, baseline, start)
+        object : PreparedTimetableStarter {
+            override val preview = plan.preview.copy(createsTerm = true)
+            override suspend fun apply(): TimetableStarterResult = db.withTransaction confirm@{
+                val dao = db.plannerRestoreDao()
+                if (dao.semesters().any { !it.isArchived } || readOrder() != baseline.sessions) {
+                    return@confirm TimetableStarterResult.STALE
+                }
+                dao.insertSemesters(listOf(term))
+                dao.insertSubjects(plan.subjects)
                 if (plan.slots.isNotEmpty()) dao.insertSchedule(plan.slots)
                 TimetableStarterResult.APPLIED
             }

@@ -74,14 +74,16 @@ internal class TimetableStarterViewModel @Inject constructor(
         _ui.value = _ui.value.copy(review = null, message = null)
     }
 
-    fun preview(term: UUID, start: LocalDate, slots: List<StarterSlot>) {
+    fun preview(term: UUID?, start: LocalDate, slots: List<StarterSlot>, newTermName: String = "") {
         val file = _ui.value.file ?: return
         if (_ui.value.busy) return
         pending = null
         _ui.value = TimetableStarterUi(file = file, busy = true)
         viewModelScope.launch {
             try {
-                pending = importer.prepare(file.copy(slots = slots), term, start)
+                val selected = file.copy(slots = slots)
+                pending = if (term == null) importer.prepareFirstSemester(selected, newTermName, start)
+                else importer.prepare(selected, term, start)
                 _ui.value = TimetableStarterUi(
                     file = file,
                     review = pending?.preview,
