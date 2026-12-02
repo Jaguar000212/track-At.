@@ -23,6 +23,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.jaguar.attendancetracker.backend.reminders.OPEN_EXAM_REMINDER
+import com.jaguar.attendancetracker.backend.reminders.examReminderTarget
+import java.util.UUID
 import com.jaguar.attendancetracker.navigation.Destinations
 import com.jaguar.attendancetracker.navigation.Navigation
 import com.jaguar.attendancetracker.navigation.SharedBoardDraft
@@ -40,6 +42,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private var pendingReminderTarget by mutableStateOf<UUID?>(null)
     private var pendingShare by mutableStateOf<SharedBoardDraft?>(null)
     private var launchShortcut by mutableStateOf<Destinations?>(null)
 
@@ -49,7 +52,10 @@ class MainActivity : ComponentActivity() {
         else savedInstanceState.getString(PENDING_SHORTCUT)?.let { name ->
             Destinations.entries.find { it.name == name && it != Destinations.BOARD }
         }
-        if (savedInstanceState == null) pendingShare = intent.boardDraft()
+        if (savedInstanceState == null) {
+            pendingShare = intent.boardDraft()
+            pendingReminderTarget = intent.examReminderTarget()
+        }
         enableEdgeToEdge()
         setContent {
             App()
@@ -58,7 +64,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.shortcutDestination()?.let { launchShortcut = it }
+        intent.shortcutDestination()?.let {
+            pendingReminderTarget = intent.examReminderTarget()
+            launchShortcut = it
+        }
         intent.boardDraft()?.let { pendingShare = it }
     }
 
@@ -86,11 +95,13 @@ class MainActivity : ComponentActivity() {
         // Ephemeral, addressed to one live Board entry; never survives as an unconsumed
         // composer request in saved Nav state (which could replay after cancel).
         var captureEntry by remember { mutableStateOf<NavBackStackEntry?>(null) }
+        var reminderEntry by remember { mutableStateOf<Pair<NavBackStackEntry, UUID>?>(null) }
         var shareEntry by remember { mutableStateOf<Pair<NavBackStackEntry, SharedBoardDraft>?>(null) }
         val currentEntry by navController.currentBackStackEntryAsState()
         LaunchedEffect(currentEntry, captureEntry) {
             // Inspect the live controller in case navigation and its Compose observation are
             // briefly one frame apart. A left Board entry must not re-open on return.
+            if (reminderEntry?.first != navController.currentBackStackEntry) reminderEntry = null
             if (shareEntry?.first != navController.currentBackStackEntry) shareEntry = null
             if (captureEntry != null && captureEntry != navController.currentBackStackEntry) captureEntry = null
         }
@@ -109,6 +120,10 @@ class MainActivity : ComponentActivity() {
                 Navigation(
                     navController, Modifier.padding(innerPadding), quickCaptureEntry = captureEntry,
                     onQuickCaptureHandled = { entry -> if (captureEntry == entry) captureEntry = null },
+                    examReminderEntry = reminderEntry,
+                    onExamReminderHandled = { entry ->
+                        if (reminderEntry?.first == entry) reminderEntry = null
+                    },
                     sharedCapture = shareEntry,
                     onSharedCaptureHandled = { entry ->
                         if (shareEntry?.first == entry) shareEntry = null
@@ -149,6 +164,13 @@ class MainActivity : ComponentActivity() {
             if (quickCapture) {
                 captureEntry = navController.currentBackStackEntry?.takeIf { it.destination.route == destination.route }
             }
+            if (destination == Destinations.EXAMS) {
+                reminderEntry = pendingReminderTarget?.let { target ->
+                    navController.currentBackStackEntry?.takeIf { it.destination.route == destination.route }
+                        ?.let { it to target }
+                }
+            }
+            pendingReminderTarget = null
             launchShortcut = null
         }
     }

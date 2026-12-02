@@ -23,6 +23,11 @@ import java.util.concurrent.TimeUnit
 class ExamReminderRuntimeTest {
     @Test fun consentClaimsOnceAndDateRoundTripCannotReviveOldWork() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intentTarget = java.util.UUID.randomUUID()
+        assertEquals(intentTarget, examReminderIntent(context, intentTarget).examReminderTarget())
+        assertEquals(null, examReminderIntent(context).examReminderTarget())
+        assertEquals(null, examReminderIntent(context, intentTarget)
+            .setAction(android.content.Intent.ACTION_VIEW).examReminderTarget())
         val directory = Files.createTempDirectory(context.noBackupFilesDir.toPath(), "reminder-test-").toFile()
         val exam = ReminderExam(UUID.randomUUID(), LocalDate.of(2026, 7, 3))
         var current = exam

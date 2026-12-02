@@ -1,6 +1,7 @@
 package com.jaguar.attendancetracker.navigation
 
 import androidx.compose.animation.core.tween
+import java.util.UUID
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -49,9 +50,13 @@ internal fun Navigation(
     onQuickCaptureHandled: (NavBackStackEntry) -> Unit = {},
     sharedCapture: Pair<NavBackStackEntry, SharedBoardDraft>? = null,
     onSharedCaptureHandled: (NavBackStackEntry) -> Unit = {},
+    examReminderEntry: Pair<NavBackStackEntry, UUID>? = null,
+    onExamReminderHandled: (NavBackStackEntry) -> Unit = {},
 ) {
     // NavHost remembers the graph builder. Its destination must observe updated request
     // state rather than closing over the request value from graph construction.
+    val latestReminder = rememberUpdatedState(examReminderEntry)
+    val latestReminderHandled = rememberUpdatedState(onExamReminderHandled)
     val latestSharedCapture = rememberUpdatedState(sharedCapture)
     val latestSharedHandled = rememberUpdatedState(onSharedCaptureHandled)
     val latestCapture = rememberUpdatedState(quickCaptureEntry)
@@ -140,7 +145,12 @@ internal fun Navigation(
         composable(Destinations.GRADES.route) { GradesScreen() }
         composable(Destinations.LEAVE.route) { LeaveScreen() }
         composable(Destinations.EXAMS.route) { entry ->
-            ExamsScreen(entryRequest = requestFor(entry), onEntryHandled = { consume(entry) })
+            ExamsScreen(
+                entryRequest = requestFor(entry),
+                onEntryHandled = { consume(entry) },
+                reminderExamId = latestReminder.value?.takeIf { it.first == entry && visibleEntry == entry }?.second,
+                onReminderExamHandled = { latestReminderHandled.value(entry) },
+            )
         }
         composable(Destinations.BOARD.route) { entry ->
             val current = navController.currentBackStackEntryAsState().value
