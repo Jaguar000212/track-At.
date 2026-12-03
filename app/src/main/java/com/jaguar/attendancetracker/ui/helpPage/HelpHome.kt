@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Brands
@@ -43,13 +44,13 @@ fun HelpHome(changePage: (Int) -> Unit) {
             .verticalScroll(rememberScrollState())
     ) {
         Text(
-            text = "Save Our Souls!",
+            text = stringResource(R.string.nav_help),
             style = AppTypography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Hello fellow student! If you're reading this, you might be feeling a bit lost in the world of attendance tracking. Don't worry, we've got your back! Let's dive in and explore how to use this app to its fullest potential!",
+            text = stringResource(R.string.planner_help_intro),
             style = AppTypography.bodyMedium
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -59,8 +60,8 @@ fun HelpHome(changePage: (Int) -> Unit) {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 changePage(topic.pageNo)
             }) {
-                if (topic.icon is Int) Icon(painterResource(topic.icon), "")
-                else Icon(topic.icon as ImageVector, "")
+                if (topic.icon is Int) Icon(painterResource(topic.icon), null)
+                else Icon(topic.icon as ImageVector, null)
 
                 Spacer(modifier = Modifier.width(8.dp))
 
@@ -81,14 +82,14 @@ fun HelpHome(changePage: (Int) -> Unit) {
 
         Icon(
             FontAwesomeIcons.Brands.Github,
-            "GitHub",
+            null,
             Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(64.dp),
             Color.Gray
         )
         Text(
-            text = "Made with ❤ by",
+            text = stringResource(R.string.planner_help_made_by),
             style = AppTypography.bodyMedium,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)

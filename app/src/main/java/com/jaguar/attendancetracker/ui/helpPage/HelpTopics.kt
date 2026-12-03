@@ -9,13 +9,13 @@ enum class HelpTopics(
     @param:StringRes val title: Int, @param:StringRes val description: Int, val icon: Any, val pageNo: Int
 ) {
     DASHBOARD(
-        R.string.help_topic_dashboard_title,
+        R.string.nav_subjects,
         R.string.help_topic_dashboard_summary,
         Icons.Outlined.Home,
         1
     ),
     SCHEDULE(
-        R.string.help_topic_schedule_title,
+        R.string.nav_timetable,
         R.string.help_topic_schedule_summary,
         R.drawable.schedule_view,
         2

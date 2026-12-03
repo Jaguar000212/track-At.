@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_subjects">Subjects</string>
+    <string name="nav_timetable">Timetable</string>
+    <string name="subjects_empty">No semesters yet</string>
+    <string name="subjects_load_failed">Couldn’t load subjects. Reopen this screen to try again.</string>
+    <string name="subjects_add_semester">Add semester</string>
+    <string name="subjects_add_subject">Add subject</string>
+    <string name="subjects_edit_semester">Edit semester %1$s</string>
+    <string name="planner_help_intro">Find out how to record attendance, manage your timetable and back up your data.</string>
+    <string name="planner_help_made_by">Made by</string>
+    <string name="planner_help_previous_topic">Previous help topic</string>
+    <string name="planner_help_next_topic">Next help topic</string>
+    <string name="planner_help_subjects_create">Add a semester, then add the subjects you want to track. Tap a subject to see its attendance history.</string>
+    <string name="planner_help_subjects_pause">Pause scheduling from the subject’s actions to stop generating new scheduled classes. Your timetable and existing attendance stay intact.</string>
+    <string name="planner_help_subjects_backup">Use Import or export data in the Subjects toolbar to find Planner backup and attendance transfer.</string>
+    <string name="planner_help_timetable_optional">The weekly timetable is optional. You can log a class from Today without setting one up.</string>
+    <string name="planner_help_timetable_add">Add a class to the timetable manually, or choose Import timetable to review a starter file before saving.</string>
+    <string name="planner_help_timetable_reorder">Use the reorder controls to move classes within a day. Review and save your changes when you’re done.</string>
+</resources>

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -54,6 +56,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +72,6 @@ import com.jaguar.attendancetracker.ui.components.EditSemesterBottomSheet
 import com.jaguar.attendancetracker.ui.components.EditSubjectBottomSheet
 import com.jaguar.attendancetracker.ui.components.SubjectCard
 import com.jaguar.attendancetracker.ui.theme.AppTypography
-import java.time.LocalDate
 import java.util.UUID
 
 
@@ -87,10 +90,12 @@ fun SemesterHeader(
     var showSemesterOptions by remember { mutableStateOf(false) }
 
     val rotationState = animateFloatAsState(if (expanded) 180f else 0f)
+    val expansionState = stringResource(if (expanded) R.string.timetable_expanded else R.string.timetable_collapsed)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onToggle() }
+            .semantics { stateDescription = expansionState }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -110,7 +115,7 @@ fun SemesterHeader(
         ) {
             Icon(
                 Icons.Outlined.Create,
-                contentDescription = "Edit semester",
+                contentDescription = stringResource(R.string.subjects_edit_semester, semester.name),
                 tint = Color(StatusColor.GOOD.color(isDark)),
                 modifier = Modifier.padding(6.dp)
             )
@@ -226,18 +231,12 @@ private fun ActiveDashboard(
         when (uiState) {
             DashboardState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
-            is DashboardState.Error -> {
-                Text(
-                    "Something went wrong :(",
-                    style = AppTypography.bodyMedium,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                Text(
-                    (uiState as DashboardState.Error).message,
-                    style = AppTypography.bodyMedium,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
+            is DashboardState.Error -> Text(
+                stringResource(R.string.subjects_load_failed),
+                style = AppTypography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.align(Alignment.Center).padding(20.dp),
+            )
 
             is DashboardState.Success -> {
                 val semesters: List<SemesterWithSubjects> =
@@ -255,24 +254,13 @@ private fun ActiveDashboard(
 
                 if (semesters.isEmpty()) {
                     Column(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
-                            "No semesters yet.",
-                            style = AppTypography.bodyMedium
-                        )
-                        TextButton(onClick = {
-                            viewModel.addSemester(
-                                Semester(
-                                    name = "Semester 1",
-                                    startDate = LocalDate.now(),
-                                    endDate = null
-                                )
-                            )
-                        }) {
-                            Text("Create Semester 1")
+                        Text(stringResource(R.string.subjects_empty), style = AppTypography.titleLarge)
+                        Button(onClick = { showAddSemesterDialog = true }) {
+                            Text(stringResource(R.string.subjects_add_semester))
                         }
                     }
                 } else {
@@ -348,14 +336,14 @@ private fun ActiveDashboard(
                             ) {
                                 Icon(Icons.Outlined.Add, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Add Semester", style = AppTypography.labelMedium)
+                                Text(stringResource(R.string.subjects_add_semester), style = AppTypography.labelMedium)
                             }
                         }
                         item { Spacer(modifier = Modifier.height(16.dp)) }
                     }
                 }
                 AnimatedVisibility(
-                    visible = isAtTop,
+                    visible = isAtTop && semesters.isNotEmpty(),
                     enter = slideInHorizontally { it } + scaleIn(),
                     exit = slideOutHorizontally { it } + scaleOut(),
                     modifier = Modifier
@@ -374,7 +362,7 @@ private fun ActiveDashboard(
                             Icon(Icons.Outlined.Add, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Add Subject",
+                                stringResource(R.string.subjects_add_subject),
                                 style = AppTypography.labelMedium,
                             )
                         }

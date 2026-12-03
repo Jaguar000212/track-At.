@@ -19,20 +19,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.jaguar.attendancetracker.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HelpPage() {
     val haptic = LocalHapticFeedback.current
-    var pageNo by remember { mutableIntStateOf(0) }
+    var pageNo by rememberSaveable { mutableIntStateOf(0) }
 
+    val previousTopic = stringResource(R.string.planner_help_previous_topic)
+    val nextTopic = stringResource(R.string.planner_help_next_topic)
     val prevTooltipState = rememberTooltipState()
     LaunchedEffect(prevTooltipState.isVisible) {
         if (prevTooltipState.isVisible) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -66,11 +70,11 @@ fun HelpPage() {
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                 tooltip = {
-                    PlainTooltip { Text("Previous Page") }
+                    PlainTooltip { Text(previousTopic) }
                 },
                 state = prevTooltipState
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, previousTopic)
             }
         }
 
@@ -86,11 +90,11 @@ fun HelpPage() {
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                 tooltip = {
-                    PlainTooltip { Text("Next Page") }
+                    PlainTooltip { Text(nextTopic) }
                 },
                 state = nextTooltipState
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, "")
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, nextTopic)
             }
         }
     }
