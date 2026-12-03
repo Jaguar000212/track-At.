@@ -23,7 +23,7 @@ import java.util.UUID
 import javax.inject.Inject
 
 internal data class TimetableStarterUi(
-    val file: TimetableStarter? = null,
+    val draft: TimetableStarterDraft? = null,
     val review: TimetableStarterPreview? = null,
     val busy: Boolean = false,
     val message: Int? = null,
@@ -55,7 +55,7 @@ internal class TimetableStarterViewModel @Inject constructor(
                     val input = requireNotNull(context.contentResolver.openInputStream(uri))
                     InputStreamReader(input, decoder).use(TimetableStarterFormat::decode)
                 }
-                TimetableStarterUi(file = proposal)
+                TimetableStarterUi(draft = TimetableStarterDraft.from(proposal))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -74,25 +74,42 @@ internal class TimetableStarterViewModel @Inject constructor(
         _ui.value = _ui.value.copy(review = null, message = null)
     }
 
-    fun preview(term: UUID?, start: LocalDate, slots: List<StarterSlot>, newTermName: String = "") {
-        val file = _ui.value.file ?: return
-        if (_ui.value.busy) return
+    fun renameCourse(key: String, name: String) = editDraft { it.renameCourse(key, name) }
+
+    fun editSlot(id: Int, slot: StarterSlot) = editDraft { it.editSlot(id, slot) }
+
+    fun includeSlot(id: Int, include: Boolean) = editDraft { it.includeSlot(id, include) }
+
+    private fun editDraft(edit: (TimetableStarterDraft) -> TimetableStarterDraft) {
+        val state = _ui.value
+        val draft = state.draft ?: return
+        if (state.busy) return
+        val revised = edit(draft)
+        if (revised == draft) return
         pending = null
-        _ui.value = TimetableStarterUi(file = file, busy = true)
+        _ui.value = state.copy(draft = revised, review = null, message = null)
+    }
+
+    fun preview(term: UUID?, start: LocalDate, newTermName: String = "") {
+        val state = _ui.value
+        val draft = state.draft ?: return
+        if (state.busy) return
+        val selected = draft.selection() ?: return
+        pending = null
+        _ui.value = TimetableStarterUi(draft = draft, busy = true)
         viewModelScope.launch {
             try {
-                val selected = file.copy(slots = slots)
                 pending = if (term == null) importer.prepareFirstSemester(selected, newTermName, start)
                 else importer.prepare(selected, term, start)
                 _ui.value = TimetableStarterUi(
-                    file = file,
+                    draft = draft,
                     review = pending?.preview,
                     message = if (pending == null) R.string.starter_ineligible else null,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _ui.value = TimetableStarterUi(file = file, message = R.string.starter_ineligible)
+                _ui.value = TimetableStarterUi(draft = draft, message = R.string.starter_ineligible)
             }
         }
     }
@@ -116,7 +133,7 @@ internal class TimetableStarterViewModel @Inject constructor(
                 R.string.starter_apply_failed
             }
             _ui.value = if (message == R.string.starter_applied) TimetableStarterUi(message = message)
-                else TimetableStarterUi(file = before.file, message = message)
+                else TimetableStarterUi(draft = before.draft, message = message)
         }
     }
 }

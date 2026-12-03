@@ -23,7 +23,6 @@ internal object TimetableStarterFormat {
     private const val VERSION = 1
     private const val MAX_CHARS = 64 * 1024
     private const val MAX_COURSES = 50
-    private const val MAX_SLOTS_PER_DAY = 20
     private val keyPattern = Regex("[a-z][a-z0-9_-]{0,31}")
 
     fun decode(source: Reader): TimetableStarter {
@@ -34,7 +33,7 @@ internal object TimetableStarterFormat {
         }
         val courses = root["courses"].rows(MAX_COURSES).map {
             it.fields("key", "name")
-            StarterCourse(it["key"].text(32), it["name"].text(100)).also { course ->
+            StarterCourse(it["key"].text(32), it["name"].text(STARTER_MAX_NAME)).also { course ->
                 require(keyPattern.matches(course.key)) { "Invalid course key" }
             }
         }
@@ -44,11 +43,11 @@ internal object TimetableStarterFormat {
         require(courses.map { it.name.lowercase(Locale.ROOT) }.distinct().size == courses.size) {
             "Duplicate course name"
         }
-        val slots = root["slots"].rows(MAX_SLOTS_PER_DAY * 7).map {
+        val slots = root["slots"].rows(STARTER_MAX_ORDER * 7).map {
             it.fields("course", "weekday", "order")
             StarterSlot(it["course"].text(32), it["weekday"].integer(), it["order"].integer()).also { slot ->
                 require(slot.courseKey in keys) { "A slot refers to an unknown course" }
-                require(slot.weekday in 1..7 && slot.order in 1..MAX_SLOTS_PER_DAY) {
+                require(slot.weekday in 1..7 && slot.order in 1..STARTER_MAX_ORDER) {
                     "A slot has an invalid day or order"
                 }
             }
