@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
@@ -47,6 +48,15 @@ import java.util.UUID
 
 class CampusBriefWidgetTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun helpReturnsToThePlannerTabItOpenedFrom() {
+        val activity = compose.activity
+        compose.onNodeWithText(activity.getString(R.string.board_title)).performClick()
+        compose.onNodeWithTag("board-list").assertIsDisplayed()
+        compose.onNodeWithContentDescription(activity.getString(R.string.nav_help)).performClick()
+        compose.onNodeWithContentDescription(activity.getString(R.string.nav_back)).performClick()
+        compose.onNodeWithTag("board-list").assertIsDisplayed()
+    }
 
     @Test fun campusBriefCountsOnlySelectedWindowsAndDoesNotMaterializeAttendance() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

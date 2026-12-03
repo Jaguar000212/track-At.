@@ -1,6 +1,7 @@
 package com.jaguar.attendancetracker.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +29,11 @@ import com.jaguar.attendancetracker.navigation.Destinations
 fun Header(navController: NavController, title: @Composable () -> Unit) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val haptic = LocalHapticFeedback.current
+    val currentRoute = navBackStackEntry?.destination?.route
+    // Week already has its own Back action in its content.
+    val showBack = currentRoute != null && currentRoute != Destinations.AGENDA.route &&
+        Destinations.entries.none { it.showInDrawer && it.route == currentRoute } &&
+        navController.previousBackStackEntry != null
 
     val importExportTooltipState = rememberTooltipState()
     LaunchedEffect(importExportTooltipState.isVisible) {
@@ -40,8 +46,16 @@ fun Header(navController: NavController, title: @Composable () -> Unit) {
     }
 
     CenterAlignedTopAppBar(
-        title = title, actions = {
-            if (navBackStackEntry?.destination?.route == Destinations.DASHBOARD.route) TooltipBox(
+        title = title,
+        navigationIcon = {
+            if (showBack) {
+                IconButton(onClick = { navController.popBackStack() }) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.nav_back))
+                }
+            }
+        },
+        actions = {
+            if (currentRoute == Destinations.DASHBOARD.route) TooltipBox(
                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                 tooltip = {
                     PlainTooltip { Text(stringResource(R.string.nav_import_export)) }
@@ -50,16 +64,14 @@ fun Header(navController: NavController, title: @Composable () -> Unit) {
             ) {
                 IconButton({
                     navController.navigate(Destinations.IM_EXPORT.route) {
-                        popUpTo(Destinations.TODAY.route) {
-                            inclusive = false
-                        }
+                        launchSingleTop = true
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 }) {
                     Icon(painterResource(R.drawable.import_export), stringResource(R.string.nav_import_export))
                 }
             }
-            if (navBackStackEntry?.destination?.route != Destinations.HELP.route) {
+            if (currentRoute != Destinations.HELP.route) {
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                     tooltip = {
@@ -69,9 +81,7 @@ fun Header(navController: NavController, title: @Composable () -> Unit) {
                 ) {
                     IconButton({
                         navController.navigate(Destinations.HELP.route) {
-                            popUpTo(Destinations.TODAY.route) {
-                                inclusive = false
-                            }
+                            launchSingleTop = true
                         }
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     }) {
