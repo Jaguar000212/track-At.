@@ -11,8 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Create
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -38,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,8 +61,6 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
-private fun StarterSlot.selectionKey() = weekday * 100 + order
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TimetableStarterScreen(
@@ -71,7 +75,9 @@ internal fun TimetableStarterScreen(
     var firstTermName by rememberSaveable { mutableStateOf(defaultTerm) }
     var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = terms.firstOrNull { it.id.toString() == chosenId } ?: terms.singleOrNull()
-    var excluded by rememberSaveable(state.file) { mutableStateOf(arrayListOf<Int>()) }
+    var showCourses by rememberSaveable { mutableStateOf(false) }
+    var editingCourse by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var termMenu by remember { mutableStateOf(false) }
     var datePicker by rememberSaveable { mutableStateOf(false) }
     var dateText by rememberSaveable(chosenId) { mutableStateOf<String?>(null) }
@@ -87,7 +93,8 @@ internal fun TimetableStarterScreen(
     val scope = rememberCoroutineScope()
     val prompt = stringResource(R.string.starter_copyable_prompt)
     val title = stringResource(R.string.starter_title)
-    val file = state.file
+    val draft = state.draft
+    val draftIssue = remember(draft) { draft?.issue() }
     val review = state.review
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -113,7 +120,7 @@ internal fun TimetableStarterScreen(
             }
             if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             state.message?.let { item { Text(stringResource(it)) } }
-            if (file != null) {
+            if (draft != null) {
                 item {
                     if (availableTerms == null) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -157,35 +164,52 @@ internal fun TimetableStarterScreen(
                         }
                     }
                 }
-                if (file.unresolved.isNotEmpty()) {
+                if (draft.unresolved.isNotEmpty()) {
                     item { Text(stringResource(R.string.starter_unresolved), style = MaterialTheme.typography.titleLarge) }
-                    items(file.unresolved) { Text(it) }
+                    items(draft.unresolved) { Text(it) }
                 }
                 if (review == null) {
-                    val names = file.courses.associate { it.key to it.name }
-                    item { Text(stringResource(R.string.starter_courses, file.courses.size)) }
-                    items(file.slots, key = { it.selectionKey() }) { slot ->
+                    val names = draft.courses.associate { it.key to it.name }
+                    item {
+                        Text(stringResource(R.string.starter_courses, draft.courses.size))
+                        TextButton(enabled = !state.busy, onClick = { showCourses = !showCourses }) {
+                            Text(stringResource(if (showCourses) R.string.starter_hide_names else R.string.starter_edit_names))
+                        }
+                    }
+                    if (showCourses) items(draft.courses, key = { "course-${it.key}" }) { course ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val label = stringResource(R.string.starter_slot_label, dayName(slot.weekday), slot.order, names.getValue(slot.courseKey))
-                            Checkbox(
-                                checked = slot.selectionKey() !in excluded,
-                                onCheckedChange = if (state.busy) null else { checked ->
-                                    excluded = ArrayList(excluded.filterNot { it == slot.selectionKey() }).apply {
-                                        if (!checked) add(slot.selectionKey())
-                                    }
-                                },
-                            )
-                            Text(label)
+                            Text(course.name, Modifier.weight(1f))
+                            IconButton(enabled = !state.busy, onClick = { editingCourse = course.key }) {
+                                Icon(Icons.Outlined.Create, stringResource(R.string.starter_rename_course, course.name))
+                            }
+                        }
+                    }
+                    items(draft.rows, key = { "draft-${it.id}" }) { row ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val slot = row.slot
+                            val label = stringResource(R.string.starter_slot_label,
+                                dayName(slot.weekday), slot.order, names.getValue(slot.courseKey))
+                            Row(Modifier.weight(1f).heightIn(min = 48.dp).toggleable(
+                                value = row.included, enabled = !state.busy, role = Role.Checkbox,
+                                onValueChange = { viewModel.includeSlot(row.id, it) },
+                            ), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = row.included, onCheckedChange = null)
+                                Text(label)
+                            }
+                            IconButton(enabled = !state.busy, onClick = { editingSlot = row.id }) {
+                                Icon(Icons.Outlined.Create, stringResource(R.string.starter_edit_slot_named, label))
+                            }
                         }
                     }
                     item {
-                        Button(enabled = !state.busy && (selected != null || (firstSemester && firstTermName.isNotBlank())),
-                            onClick = {
-                                viewModel.preview(
-                                    selected?.id, date, file.slots.filter { it.selectionKey() !in excluded },
-                                    newTermName = firstTermName,
-                                )
-                            }) { Text(stringResource(R.string.starter_review)) }
+                        if (draftIssue != null) {
+                            Text(stringResource(draftIssue.label()), color = MaterialTheme.colorScheme.error)
+                        }
+                        Button(
+                            enabled = !state.busy && draftIssue == null &&
+                                (selected != null || (firstSemester && firstTermName.isNotBlank())),
+                            onClick = { viewModel.preview(selected?.id, date, newTermName = firstTermName) },
+                        ) { Text(stringResource(R.string.starter_review)) }
                     }
                 } else {
                     item {
@@ -202,10 +226,10 @@ internal fun TimetableStarterScreen(
                             StarterCourseAction.SKIP_AMBIGUOUS -> R.string.starter_ambiguous
                         })))
                     }
-                    items(review.slots, key = { it.slot.selectionKey() }) { row ->
-                        val label = stringResource(R.string.starter_slot_label, dayName(row.slot.weekday), row.slot.order, row.name)
+                    items(review.slots, key = { "review-${it.slot.weekday}-${it.slot.order}" }) { row ->
+                        val label = stringResource(R.string.starter_review_slot, dayName(row.slot.weekday), row.name)
                         Text(stringResource(R.string.starter_review_row, label, stringResource(when (row.action) {
-                            StarterSlotAction.ADD -> R.string.starter_add
+                            StarterSlotAction.ADD -> if (row.appendsAfterExisting) R.string.starter_append else R.string.starter_add
                             StarterSlotAction.ALREADY_EXISTS -> R.string.starter_reuse
                             StarterSlotAction.SKIP_AMBIGUOUS -> R.string.starter_ambiguous
                             StarterSlotAction.SKIP_PAUSED -> R.string.starter_paused
@@ -213,7 +237,7 @@ internal fun TimetableStarterScreen(
                     }
                     item {
                         TextButton(enabled = !state.busy, onClick = viewModel::clearReview) {
-                            Text(stringResource(R.string.starter_edit_selection))
+                            Text(stringResource(R.string.starter_edit_draft))
                         }
                         Button(enabled = !state.busy && review.hasChanges,
                             modifier = Modifier.heightIn(min = 48.dp), onClick = viewModel::apply) {
@@ -222,6 +246,20 @@ internal fun TimetableStarterScreen(
                         if (!review.hasChanges) Text(stringResource(R.string.starter_nothing))
                     }
                 }
+            }
+        }
+    }
+    if (draft != null && review == null) {
+        draft.courses.firstOrNull { it.key == editingCourse }?.let { course ->
+            StarterCourseEditor(course, onDismiss = { editingCourse = null }) { name ->
+                viewModel.renameCourse(course.key, name)
+                editingCourse = null
+            }
+        }
+        draft.rows.firstOrNull { it.id == editingSlot }?.let { row ->
+            StarterSlotEditor(row, draft.courses, onDismiss = { editingSlot = null }) { slot ->
+                viewModel.editSlot(row.id, slot)
+                editingSlot = null
             }
         }
     }
@@ -239,4 +277,12 @@ internal fun TimetableStarterScreen(
     }
 }
 
-private fun dayName(day: Int): String = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale.getDefault())
+internal fun dayName(day: Int): String = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale.getDefault())
+
+
+private fun StarterDraftIssue.label(): Int = when (this) {
+    StarterDraftIssue.INVALID_NAME -> R.string.starter_invalid_name
+    StarterDraftIssue.DUPLICATE_NAME -> R.string.starter_duplicate_name
+    StarterDraftIssue.INVALID_SLOT -> R.string.starter_invalid_slot
+    StarterDraftIssue.DUPLICATE_SLOT -> R.string.starter_duplicate_slot
+}

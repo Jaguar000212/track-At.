@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starter_edit_names">Edit course names</string>
+    <string name="starter_hide_names">Hide course names</string>
+    <string name="starter_rename_course">Rename %1$s</string>
+    <string name="starter_course_editor_title">Rename course in draft</string>
+    <string name="starter_course_name">Course</string>
+    <string name="starter_edit_slot_named">Edit slot: %1$s</string>
+    <string name="starter_edit_slot">Edit slot</string>
+    <string name="starter_weekday">Day of week</string>
+    <string name="starter_proposed_order">Order within the file</string>
+    <string name="starter_proposed_order_hint">Use 1 to %1$d. New slots won’t move existing classes.</string>
+    <string name="starter_save_draft">Save to draft</string>
+    <string name="starter_invalid_name">Enter a valid name for each course.</string>
+    <string name="starter_duplicate_name">Two courses have the same name. Rename one before reviewing.</string>
+    <string name="starter_invalid_slot">One selected slot has an invalid course, day, or order.</string>
+    <string name="starter_duplicate_slot">Two selected slots use the same day and order. Edit or deselect one.</string>
+    <string name="starter_append">Add after existing classes</string>
+    <string name="starter_review_slot">%1$s · %2$s</string>
+    <string name="starter_edit_draft">Back to draft</string>
+</resources>

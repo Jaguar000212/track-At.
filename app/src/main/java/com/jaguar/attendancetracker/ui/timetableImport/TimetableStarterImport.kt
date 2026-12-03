@@ -14,7 +14,12 @@ internal enum class StarterCourseAction { ADD, REUSE, SKIP_AMBIGUOUS }
 internal enum class StarterSlotAction { ADD, ALREADY_EXISTS, SKIP_AMBIGUOUS, SKIP_PAUSED }
 
 internal data class StarterCourseReview(val course: StarterCourse, val action: StarterCourseAction)
-internal data class StarterSlotReview(val slot: StarterSlot, val name: String, val action: StarterSlotAction)
+internal data class StarterSlotReview(
+    val slot: StarterSlot,
+    val name: String,
+    val action: StarterSlotAction,
+    val appendsAfterExisting: Boolean,
+)
 
 internal data class TimetableStarterPreview(
     val term: Semester,
@@ -162,7 +167,8 @@ internal class TimetableStarterImport(private val db: AttendanceDatabase) {
                     }
                 }
             }
-            StarterSlotReview(slot, names.getValue(slot.courseKey), action)
+            StarterSlotReview(slot, names.getValue(slot.courseKey), action,
+                action == StarterSlotAction.ADD && slot.weekday in days)
         }
         return ImportPlan(TimetableStarterPreview(baseline.term, start, courseReviews, slotReviews, starter.unresolved),
             newSubjects, newSlots)
