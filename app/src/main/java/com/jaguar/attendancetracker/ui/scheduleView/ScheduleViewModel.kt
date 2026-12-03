@@ -8,6 +8,7 @@ import com.jaguar.attendancetracker.backend.daos.group
 import com.jaguar.attendancetracker.backend.daos.timetableEntryOrder
 import com.jaguar.attendancetracker.backend.entities.Subject
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
+import com.jaguar.attendancetracker.ui.components.asSemesterCaptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,8 @@ import javax.inject.Inject
 class ScheduleViewModel @Inject constructor(
     private val scheduleRepo: ScheduleRepository,
 ) : ViewModel() {
+
+    internal val semesterCaptions = scheduleRepo.observeSemesters().asSemesterCaptions()
 
     val uiState: StateFlow<ScheduleState> =
         scheduleRepo.observeTimetable().map<List<TimetableEntry>, ScheduleState> {

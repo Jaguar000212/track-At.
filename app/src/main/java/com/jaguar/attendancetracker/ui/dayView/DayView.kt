@@ -73,6 +73,7 @@ import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
 import com.jaguar.attendancetracker.ui.components.SessionCard
+import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.ui.theme.AppTypography
@@ -93,6 +94,7 @@ fun DayView(
 ) {
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     val loadedSubjects: List<Subject>? by viewModel.subjects.collectAsStateWithLifecycle(initialValue = null)
     val subjects = loadedSubjects.orEmpty()
     val extraRejected by viewModel.extraRejected.collectAsStateWithLifecycle()
@@ -260,6 +262,7 @@ fun DayView(
                                     modifier = Modifier.animateItem(),
                                     record = it.record,
                                     subject = it.subject,
+                                    semester = semesterCaptionLabel(captions[it.subject.semesterId]),
                                     onPresent = {
                                         viewModel.markPresent(it)
                                     },

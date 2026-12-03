@@ -37,6 +37,7 @@ fun SessionCard(
     record: AttendanceRecord,
     subject: Subject,
     modifier: Modifier = Modifier,
+    semester: String? = null,
     onPresent: () -> Unit,
     onAbsent: () -> Unit,
     onCancel: () -> Unit,
@@ -52,6 +53,7 @@ fun SessionCard(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(subject.name, style = AppTypography.titleLarge)
+            semester?.let { Text(it, style = AppTypography.labelMedium) }
             Text(
                 stringResource(
                     R.string.attendance_session_summary,

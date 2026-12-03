@@ -48,6 +48,9 @@ import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
+import com.jaguar.attendancetracker.ui.components.SemesterCaption
+import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
+import java.util.UUID
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -70,8 +73,9 @@ internal fun Today(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val planning by viewModel.planning.collectAsStateWithLifecycle()
+    val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda,
-        planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark)
+        planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark, captions)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,6 +95,7 @@ internal fun TodayContent(
     logClass: () -> Unit = {},
     onQuickMark: (suspend (QuickScheduledTarget, AttendanceStatus) -> QuickScheduledWrite?)? = null,
     onQuickUndo: (suspend (QuickScheduledWrite) -> Boolean)? = null,
+    captions: Map<UUID, SemesterCaption> = emptyMap(),
 ) {
     val scope = rememberCoroutineScope()
     val feedback = remember { SnackbarHostState() }
@@ -176,6 +181,7 @@ internal fun TodayContent(
                     stringResource(R.string.today_brief_attendance), attendanceFocus,
                     MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.colorScheme.onSecondaryContainer,
+                    supporting = semesterCaptionLabel(ready?.attendanceFocusSubject?.let { captions[it.semesterId] }),
                 ) {
                     if (quick != null && onQuickMark != null && onQuickUndo != null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,10 +273,11 @@ internal fun TodayContent(
                                     AttendanceStatus.CANCELLED -> R.string.today_cancelled
                                     null -> R.string.today_not_marked
                                 },
+                                semesterCaptionLabel(captions[it.subject.semesterId]),
                             )
                         }
                         items(state.scheduled, key = { "session-${it.session.id}" }) {
-                            TodayClass(it.subject.name, R.string.today_scheduled)
+                            TodayClass(it.subject.name, R.string.today_scheduled, semesterCaptionLabel(captions[it.subject.semesterId]))
                         }
                     }
                 }
@@ -324,13 +331,14 @@ private fun NextExamBrief(title: String, date: LocalDate, open: () -> Unit) {
 }
 
 @Composable
-private fun TodayClass(name: String, status: Int) {
+private fun TodayClass(name: String, status: Int, semester: String?) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
+            semester?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
             Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -350,6 +358,7 @@ private fun BriefCard(
     title: String,
     color: androidx.compose.ui.graphics.Color,
     contentColor: androidx.compose.ui.graphics.Color,
+    supporting: String? = null,
     action: @Composable () -> Unit,
 ) {
     Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.large) {
@@ -357,6 +366,7 @@ private fun BriefCard(
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(title, style = MaterialTheme.typography.headlineSmall)
+            supporting?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
             action()
         }
     }

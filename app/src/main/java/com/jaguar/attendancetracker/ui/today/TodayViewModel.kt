@@ -7,6 +7,7 @@ import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
+import com.jaguar.attendancetracker.ui.components.asSemesterCaptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -29,6 +30,8 @@ internal class TodayViewModel @Inject constructor(
     schedule: ScheduleRepository,
     database: AttendanceDatabase,
 ) : ViewModel() {
+    internal val semesterCaptions = schedule.observeSemesters().asSemesterCaptions()
+
     suspend fun quickMark(target: QuickScheduledTarget, status: AttendanceStatus): QuickScheduledWrite? {
         if (target.date != LocalDate.now()) return null
         return attendance.markQuickScheduled(target.sessionId, target.subjectId, target.date, target.recordId, status)
