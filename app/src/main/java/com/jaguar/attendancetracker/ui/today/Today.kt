@@ -2,8 +2,10 @@ package com.jaguar.attendancetracker.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -114,9 +117,11 @@ internal fun TodayContent(
             }
         }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val roomy = useTodayBriefPair(maxWidth.value, LocalDensity.current.fontScale)
         LazyColumn(
-            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("today-list"),
+            modifier = Modifier.widthIn(max = if (roomy) 840.dp else 640.dp)
+                .fillMaxWidth().testTag("today-list"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -191,25 +196,22 @@ internal fun TodayContent(
                     }
                 }
             }
-            daily?.dueTask?.let { task ->
-                val day = task.dueDate
-                if (day != null) item {
-                    BriefCard(
-                        stringResource(if (day < state.date) R.string.today_brief_overdue else R.string.today_brief_due,
-                            day.briefDate()), task.title, MaterialTheme.colorScheme.tertiaryContainer,
-                        MaterialTheme.colorScheme.onTertiaryContainer,
-                    ) { TextButton(onClick = openBoard, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.today_brief_open_board)) } }
+            val task = daily?.dueTask
+            val taskDate = task?.dueDate
+            val exam = daily?.nextExam
+            val examDate = exam?.date
+            if (roomy && task != null && taskDate != null && exam != null && examDate != null) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f)) { DueTaskBrief(task.title, taskDate, state.date, openBoard) }
+                        Box(Modifier.weight(1f)) { NextExamBrief(exam.title, examDate, openExams) }
+                    }
                 }
-            }
-            daily?.nextExam?.let { exam ->
-                val day = exam.date
-                if (day != null) item {
-                    BriefCard(
-                        stringResource(R.string.today_brief_next_exam, day.briefDate()), exam.title,
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.onSurface,
-                    ) { TextButton(onClick = openExams, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.today_brief_open_exams)) } }
+            } else {
+                if (task != null && taskDate != null) item {
+                    DueTaskBrief(task.title, taskDate, state.date, openBoard)
                 }
+                if (exam != null && examDate != null) item { NextExamBrief(exam.title, examDate, openExams) }
             }
             if (planning is TodayPlanning.Unavailable && planning.date == state.date) item {
                 Text(stringResource(R.string.today_brief_planner_unavailable),
@@ -291,6 +293,33 @@ internal fun TodayContent(
             }
         }
         SnackbarHost(feedback, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+internal fun useTodayBriefPair(contentWidthDp: Float, fontScale: Float): Boolean =
+    contentWidthDp >= 720f && fontScale <= 1.3f
+
+@Composable
+private fun DueTaskBrief(title: String, date: LocalDate, today: LocalDate, open: () -> Unit) {
+    BriefCard(
+        stringResource(if (date < today) R.string.today_brief_overdue else R.string.today_brief_due, date.briefDate()),
+        title, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        TextButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.today_brief_open_board))
+        }
+    }
+}
+
+@Composable
+private fun NextExamBrief(title: String, date: LocalDate, open: () -> Unit) {
+    BriefCard(
+        stringResource(R.string.today_brief_next_exam, date.briefDate()),
+        title, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface,
+    ) {
+        TextButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.today_brief_open_exams))
+        }
     }
 }
 

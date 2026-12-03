@@ -23,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
+import com.jaguar.attendancetracker.ui.components.PlannerReadingWidth
 import com.jaguar.attendancetracker.ui.agenda.AgendaScreen
 import com.jaguar.attendancetracker.ui.agenda.AgendaKind
 import com.jaguar.attendancetracker.ui.board.BoardScreen
@@ -164,20 +165,24 @@ internal fun Navigation(
             )
         }
         composable(Destinations.DASHBOARD.route) {
-            Dashboard(navController = navController)
+            PlannerReadingWidth { Dashboard(navController = navController) }
         }
         composable(
             "${Destinations.TERM_ROLLOVER.route}/{termId}",
             arguments = listOf(navArgument("termId") { type = NavType.StringType }),
-        ) { RolloverScreen(onDone = { navController.popBackStack() }) }
+        ) { PlannerReadingWidth { RolloverScreen(onDone = { navController.popBackStack() }) } }
         composable(Destinations.DAYVIEW.route) { entry ->
-            DayView(openManualEntry = requestFor(entry) != null, onManualEntryHandled = { consume(entry) },
-                onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
+            PlannerReadingWidth {
+                DayView(openManualEntry = requestFor(entry) != null, onManualEntryHandled = { consume(entry) },
+                    onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
+            }
         }
         composable(Destinations.SCHEDULE.route) {
-            ScheduleView(onImportTimetable = {
-                navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true }
-            })
+            PlannerReadingWidth {
+                ScheduleView(onImportTimetable = {
+                    navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true }
+                })
+            }
         }
         composable(Destinations.TIMETABLE_IMPORT.route) {
             TimetableStarterScreen(onCreateTerm = {
@@ -188,18 +193,20 @@ internal fun Navigation(
             "${Destinations.SUBJECT.route}/{subjectId}", arguments = listOf(
                 navArgument("subjectId") { type = NavType.StringType })
         ) {
-            Subject()
+            PlannerReadingWidth { Subject() }
         }
         composable(Destinations.IM_EXPORT.route) {
-            ImExport(openPlannerBackup = { navController.navigate(Destinations.PLANNER_BACKUP.route) {
-                launchSingleTop = true
-            } })
+            PlannerReadingWidth {
+                ImExport(openPlannerBackup = { navController.navigate(Destinations.PLANNER_BACKUP.route) {
+                    launchSingleTop = true
+                } })
+            }
         }
         composable(Destinations.PLANNER_BACKUP.route) {
             PlannerBackupScreen()
         }
         composable(Destinations.HELP.route) {
-            HelpPage()
+            PlannerReadingWidth { HelpPage() }
         }
     }
 }
