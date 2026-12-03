@@ -9,6 +9,7 @@ import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.AttendanceRepository
 import com.jaguar.attendancetracker.backend.repositories.ScheduleRepository
+import com.jaguar.attendancetracker.ui.components.asSemesterCaptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +32,8 @@ import javax.inject.Inject
 class DayViewModel @Inject constructor(
     private val attendanceRepo: AttendanceRepository, private val scheduleRepo: ScheduleRepository
 ) : ViewModel() {
+    internal val semesterCaptions = scheduleRepo.observeSemesters().asSemesterCaptions()
+
     private val _currentDate = MutableStateFlow(LocalDate.now(ZoneId.systemDefault()))
 
     @OptIn(ExperimentalCoroutinesApi::class)

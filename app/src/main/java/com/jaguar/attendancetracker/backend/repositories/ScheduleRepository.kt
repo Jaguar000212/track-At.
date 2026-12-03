@@ -29,6 +29,8 @@ class ScheduleRepository @Inject constructor(
 
     fun observeTimetable(): Flow<List<TimetableEntry>> = sessionRecordDao.observeTimetable()
 
+    fun observeSemesters(): Flow<List<Semester>> = semesterDao.getAll()
+
     fun getActiveSemesters(): Flow<List<SemesterWithSubjects>> =
         semesterDao.getActiveSemestersWithSubjects()
 

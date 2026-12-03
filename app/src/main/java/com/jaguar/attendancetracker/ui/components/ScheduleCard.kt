@@ -2,6 +2,7 @@ package com.jaguar.attendancetracker.ui.components
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,7 @@ fun ScheduleCard(
     onDelete: (sessionRecord: SessionRecord) -> Unit,
     modifier: Modifier = Modifier,
     reordering: Boolean = false,
+    semester: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     var showDeleteAlert by remember { mutableStateOf(false) }
@@ -91,16 +93,11 @@ fun ScheduleCard(
                     Icons.Outlined.Menu, "", tint = Color.Gray
                 )
             }
-            Text(
-                subject.name,
-                style = AppTypography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-            )
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(subject.name, style = AppTypography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                semester?.let { Text(it, style = AppTypography.labelMedium) }
+            }
             if (!reordering) TooltipBox(
                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                 tooltip = { PlainTooltip { Text(stringResource(R.string.timetable_remove_slot)) } },

@@ -20,8 +20,9 @@ internal sealed interface TodayState {
         val scheduled: List<SessionsWithSubject>,
         val eligibleSessionIds: Set<UUID> = emptySet(),
     ) : TodayState {
-        val attendanceFocus = records.firstOrNull { it.record.status == null }?.subject?.name
-            ?: scheduled.firstOrNull()?.subject?.name
+        val attendanceFocusSubject = records.firstOrNull { it.record.status == null }?.subject
+            ?: scheduled.firstOrNull()?.subject
+        val attendanceFocus = attendanceFocusSubject?.name
         val pendingCount = records.count { it.record.status == null } + scheduled.size
         val quickScheduled: QuickScheduledTarget? get() {
             if (pendingCount != 1) return null

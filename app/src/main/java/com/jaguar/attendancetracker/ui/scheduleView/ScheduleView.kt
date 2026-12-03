@@ -68,6 +68,7 @@ import com.jaguar.attendancetracker.backend.daos.TimetableEntry
 import com.jaguar.attendancetracker.backend.daos.group
 import com.jaguar.attendancetracker.ui.components.AddSessionBottomSheet
 import com.jaguar.attendancetracker.ui.components.ScheduleCard
+import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -113,6 +114,7 @@ fun ScheduleView(
     onImportTimetable: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     val reorderError by viewModel.reorderError.collectAsStateWithLifecycle()
     reorderError?.let { error ->
         AlertDialog(
@@ -306,6 +308,7 @@ fun ScheduleView(
                                                             onDelete = viewModel::deleteSession,
                                                             modifier = Modifier.semantics { customActions = actions },
                                                             reordering = isEditMode,
+                                                            semester = semesterCaptionLabel(captions[entry.order.termId]),
                                                         )
                                                         if (isEditMode) FlowRow(Modifier.padding(horizontal = 16.dp)) {
                                                             TextButton(onClick = { previous?.let { move(session.id, it.session.id) } },
