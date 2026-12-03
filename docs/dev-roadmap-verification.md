@@ -14,6 +14,17 @@ Use a disposable Dev install and synthetic data. Record the exact Dev commit, AP
 | Accessibility | Core screens above | 200% text, TalkBack logical focus, RTL and long labels, dark/dynamic colors, keyboard, landscape and one tablet or resized emulator. |
 | Performance | Today, Week, import preview | Record cold startup, first usable frame, scroll and preview latency against the same device and synthetic data. Do not enable additional recurring CI jobs. |
 
+## Adaptive navigation
+
+- At phone width, the five destinations stay in the bottom bar. On a wider,
+  tall-enough window, the same destinations move to the leading edge. Resize
+  across the boundary from Board or Day and verify the selected tab, scroll/date,
+  and draft behavior do not reset. Short windows and especially large text
+  retain the bottom bar where the rail would be cramped.
+- Open Help from Board and data transfer from Dashboard. Use the toolbar Back
+  action and Android Back in separate attempts. Confirm both return to the
+  previous screen without jumping to Today. Repeat in RTL and landscape.
+
 ## Verification tiers
 
 1. Ready PR: applicable build, JVM, lint and instrumentation checks on the reviewed SHA. Compilation is not instrumentation execution.

@@ -5,10 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavBackStackEntry
@@ -29,8 +25,8 @@ import com.jaguar.attendancetracker.navigation.Destinations
 import com.jaguar.attendancetracker.navigation.Navigation
 import com.jaguar.attendancetracker.navigation.SharedBoardDraft
 import com.jaguar.attendancetracker.navigation.normalizeSharedBoardTitle
-import com.jaguar.attendancetracker.ui.components.BottomBar
 import com.jaguar.attendancetracker.ui.components.Header
+import com.jaguar.attendancetracker.ui.components.PlannerScaffold
 import com.jaguar.attendancetracker.ui.launcher.refreshPlannerShortcuts
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import com.jaguar.attendancetracker.ui.theme.UITheme
@@ -107,18 +103,16 @@ class MainActivity : ComponentActivity() {
         }
 
         UITheme {
-            Scaffold(modifier = Modifier.fillMaxSize(), topBar = {
+            PlannerScaffold(navController = navController, topBar = {
                 Header(navController = navController) {
                     Text(
                         stringResource(R.string.app_name), style = AppTypography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-            }, bottomBar = {
-                BottomBar(navController)
-            }) { innerPadding ->
+            }) { contentModifier ->
                 Navigation(
-                    navController, Modifier.padding(innerPadding), quickCaptureEntry = captureEntry,
+                    navController, contentModifier, quickCaptureEntry = captureEntry,
                     onQuickCaptureHandled = { entry -> if (captureEntry == entry) captureEntry = null },
                     examReminderEntry = reminderEntry,
                     onExamReminderHandled = { entry ->
