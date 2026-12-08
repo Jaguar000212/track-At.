@@ -15,8 +15,6 @@ import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 
-internal data class GradeSnapshot(val scale: String, val rows: List<GradeDraft>)
-
 @HiltViewModel
 internal class GradesViewModel @Inject constructor(
     @param:ApplicationContext context: Context,
