@@ -19,8 +19,8 @@ interface ExamDao {
     @Query("SELECT id, date FROM Exams WHERE id = :id")
     suspend fun reminderExam(id: UUID): ExamReminderDate?
 
-    @Query("SELECT * FROM Exams WHERE date >= :today ORDER BY date, id LIMIT 1")
-    fun observeUpcomingExam(today: LocalDate): Flow<Exam?>
+    @Query("SELECT * FROM Exams WHERE date >= :today AND (:semesterId IS NULL OR semesterId IS NULL OR semesterId = :semesterId) ORDER BY date, id LIMIT 1")
+    fun observeUpcomingExam(today: LocalDate, semesterId: UUID? = null): Flow<Exam?>
 
     @Query("SELECT * FROM Exams ORDER BY id")
     fun observeAll(): Flow<List<Exam>>

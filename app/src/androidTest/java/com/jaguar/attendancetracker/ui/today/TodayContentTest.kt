@@ -170,6 +170,28 @@ class TodayContentTest {
         }
     }
 
+    @Test
+    fun upcomingExamChoosesAfterApplyingSemesterScope() = runBlocking {
+        val today = LocalDate.of(2026, 11, 20)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val a = com.jaguar.attendancetracker.backend.entities.Semester(name = "A", startDate = today, endDate = null)
+            val b = a.copy(id = java.util.UUID.randomUUID(), name = "B")
+            db.plannerRestoreDao().insertSemesters(listOf(a, b))
+            val soon = Exam(title = "Earlier", date = today, semesterId = b.id)
+            val match = Exam(title = "Selected", date = today.plusDays(1), semesterId = a.id)
+            val global = Exam(title = "Unlinked", date = today.plusDays(2))
+            val dao = db.examDao()
+            listOf(soon, match, global).forEach { dao.insert(it) }
+            assertEquals(soon, dao.observeUpcomingExam(today).first())
+            assertEquals(match, dao.observeUpcomingExam(today, a.id).first())
+            assertEquals(global, dao.observeUpcomingExam(today.plusDays(2), a.id).first())
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun todayQuickAddOffersTaskExamAndManualClassWithoutTimetable() {
         var task = 0
         var exam = 0

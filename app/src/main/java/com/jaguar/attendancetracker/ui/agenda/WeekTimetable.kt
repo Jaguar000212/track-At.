@@ -21,13 +21,13 @@ internal data class WeekTimetable(
     val available: Boolean = true,
 ) {
     /** Current schedule only; never materialize rows or represent it as historical attendance. */
-    fun classes(date: LocalDate, today: LocalDate, cancelled: Set<WeekCancellation> = emptySet()): List<WeekClass> {
+    fun classes(date: LocalDate, today: LocalDate, cancelled: Set<WeekCancellation> = emptySet(), semesterId: UUID? = null): List<WeekClass> {
         if (date < today) return emptyList()
         return slots.asSequence()
             .filter { entry ->
                 val row = entry.order
                 val term = terms[row.termId]
-                !row.archived && !entry.subject.isEnded && term != null && !term.isArchived &&
+                (semesterId == null || row.termId == semesterId) && !row.archived && !entry.subject.isEnded && term != null && !term.isArchived &&
                     row.session.dayOfWeek == date.dayOfWeek.value && row.session.startDate <= date &&
                     entry.subject.startDate <= date && term.startDate <= date &&
                     (term.endDate?.let { date <= it } ?: true)
