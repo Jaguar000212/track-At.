@@ -202,6 +202,7 @@ private fun RestoreBlockReasons(reasons: Map<PlannerMergeBlockReason, Int>) {
             PlannerMergeBlockReason.SESSION_CONFLICT, PlannerMergeBlockReason.SESSION_BLOCKED -> R.string.planner_block_timetable
             PlannerMergeBlockReason.SESSION_SUBJECT_MISMATCH, PlannerMergeBlockReason.WOULD_MISLINK_LOCAL_ATTENDANCE ->
                 R.string.planner_block_link
+            PlannerMergeBlockReason.MOVED_OCCURRENCE_CONFLICT -> R.string.class_move_restore_conflict
             PlannerMergeBlockReason.INCONSISTENT_LOCAL_TOTALS -> R.string.planner_block_local_totals
             PlannerMergeBlockReason.INCONSISTENT_INCOMING_TOTALS -> R.string.planner_block_file_totals
         }

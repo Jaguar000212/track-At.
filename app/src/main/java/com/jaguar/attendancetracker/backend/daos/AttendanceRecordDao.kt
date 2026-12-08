@@ -37,6 +37,9 @@ interface AttendanceRecordDao {
     @Query("SELECT EXISTS(SELECT 1 FROM AttendanceRecords WHERE rescheduledFrom = :date AND sessionId = :sessionId)")
     suspend fun hasMovedOccurrence(date: LocalDate, sessionId: UUID): Boolean
 
+    @Query("SELECT * FROM AttendanceRecords WHERE rescheduledFrom IS NOT NULL")
+    suspend fun readMoves(): List<AttendanceRecord>
+
     @Transaction
     @Query("SELECT * FROM AttendanceRecords WHERE rescheduledFrom BETWEEN :first AND :last OR " +
         "(rescheduledFrom IS NOT NULL AND date BETWEEN :first AND :last)")

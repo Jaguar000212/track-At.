@@ -22,6 +22,7 @@ internal enum class PlannerMergeBlockReason {
     SESSION_CONFLICT,
     SESSION_BLOCKED,
     SESSION_SUBJECT_MISMATCH,
+    MOVED_OCCURRENCE_CONFLICT,
     WOULD_MISLINK_LOCAL_ATTENDANCE,
     INCONSISTENT_LOCAL_TOTALS,
     INCONSISTENT_INCOMING_TOTALS,
@@ -121,6 +122,12 @@ internal object PlannerMergePlanner {
         val attendance = plan(incomingAttendance, localAttendance, AttendanceRecord::id) { item ->
             subjectBlock(item.subjectId) ?: localTotalsBlock(item.subjectId)
                 ?: incomingTotalsBlock(item.subjectId) ?: item.sessionId?.let { sessionId ->
+                val conflict = localAttendanceBySession[sessionId].orEmpty().firstOrNull { localRow ->
+                    localRow.id != item.id && (item.rescheduledFrom != null || localRow.rescheduledFrom != null) &&
+                        (localRow.date == item.date || localRow.rescheduledFrom == item.date ||
+                            item.rescheduledFrom?.let { it == localRow.date || it == localRow.rescheduledFrom } == true)
+                }
+                if (conflict != null) return@let PlannerMergeBlock(PlannerMergeBlockReason.MOVED_OCCURRENCE_CONFLICT, conflict.id)
                 when (scheduleOutcomes[sessionId]) {
                     PlannerMergeOutcome.KEEP_LOCAL_CONFLICT ->
                         PlannerMergeBlock(PlannerMergeBlockReason.SESSION_CONFLICT, sessionId)
@@ -196,3 +203,11 @@ internal object PlannerMergePlanner {
         require(it.size == size) { "Planner preview requires unique entity IDs" }
     }
 }
+
+internal fun PlannerMergePreview.blockedReasons(): Map<PlannerMergeBlockReason, Int> =
+    sequenceOf<List<PlannerMergeRow<*>>>(semesters, subjects, schedule, attendance, board, exams, boardChecklist)
+        .flatMap { it.asSequence() }
+        .mapNotNull { it.dependency?.reason }
+        .groupingBy { it }
+        .eachCount()
+        .toSortedMap()

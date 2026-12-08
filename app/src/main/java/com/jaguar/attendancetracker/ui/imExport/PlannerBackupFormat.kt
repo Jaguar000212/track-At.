@@ -17,10 +17,10 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal enum class PlannerBackupVersion(val wireVersion: Int) {
-    V1(1), V2(2), V3(3);
+    V1(1), V2(2), V3(3), V4(4);
 
     val includesExams get() = this != V1
-    val includesBoardPortability get() = this == V3
+    val includesBoardPortability get() = this == V3 || this == V4
 }
 
 /** Null means the section is absent in that wire version; an empty array never requests deletion. */
@@ -33,6 +33,7 @@ internal data class PlannerBackup(
     init { require(boardChecklist == null || exams != null) { "Planner v3 requires exams" } }
 
     val version: PlannerBackupVersion get() = when {
+        attendance.attendance.orEmpty().any { it.rescheduledFrom != null } -> PlannerBackupVersion.V4
         boardChecklist != null -> PlannerBackupVersion.V3
         exams != null -> PlannerBackupVersion.V2
         else -> PlannerBackupVersion.V1
@@ -138,6 +139,7 @@ internal object PlannerBackupFormat {
             1L -> PlannerBackupVersion.V1
             2L -> PlannerBackupVersion.V2
             3L -> PlannerBackupVersion.V3
+            4L -> PlannerBackupVersion.V4
             else -> errorFormat("Unsupported planner backup version")
         }
         root.fields(buildSet {
@@ -186,9 +188,12 @@ internal object PlannerBackupFormat {
             it["dayOfWeek"].int()
             it["startDate"].date()
         }
+        val occurrenceDates = mutableMapOf<Pair<UUID, LocalDate>, Int>()
+        val moveOrigins = mutableSetOf<Pair<UUID, LocalDate>>()
+        val moveDestinations = mutableSetOf<Pair<UUID, LocalDate>>()
         attendance["attendance"].rows(
             required = setOf("id", "subjectId", "date", "classType"),
-            optional = setOf("sessionId", "status"),
+            optional = setOf("sessionId", "status") + (if (version == PlannerBackupVersion.V4) setOf("rescheduledFrom") else emptySet()),
         ) {
             val subjectId = it["subjectId"].uuid()
             require(subjectId in subjects) { "Attendance record is missing its subject" }
@@ -200,10 +205,24 @@ internal object PlannerBackupFormat {
                     "Attendance record and schedule item have different subjects"
                 }
             }
-            it["date"].date()
+            val date = it["date"].date()
+            val kind = ClassType.valueOf(it["classType"].string())
+            val session = it.nullable("sessionId")?.uuid()
+            if (session != null) {
+                val identity = session to date
+                occurrenceDates[identity] = (occurrenceDates[identity] ?: 0) + 1
+            }
+            it.nullable("rescheduledFrom")?.date()?.let { origin ->
+                require(session != null && kind == ClassType.REGULAR && origin != date) { "Invalid moved occurrence" }
+                require(moveOrigins.add(session to origin) && moveDestinations.add(session to date)) {
+                    "Moved occurrence is duplicated"
+                }
+            }
             it.nullable("status")?.let { status -> AttendanceStatus.valueOf(status.string()) }
-            ClassType.valueOf(it["classType"].string())
         }
+        require(version != PlannerBackupVersion.V4 || moveOrigins.isNotEmpty()) { "Planner v4 requires a moved occurrence" }
+        require(moveOrigins.none { it in occurrenceDates }) { "Moved origin still has an attendance row" }
+        require(moveDestinations.all { occurrenceDates[it] == 1 }) { "Moved destination is duplicated" }
         val boardFields = setOf("id", "title", "isDone")
         val boardIds = root["board"].rows(
             required = if (version.includesBoardPortability) boardFields + "isPinned" else boardFields,

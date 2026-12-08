@@ -182,7 +182,7 @@ internal fun AgendaContent(
                         } else if (!timetable.available || cancels == WeekCancellationState.Unavailable) {
                             item { Text(stringResource(R.string.agenda_classes_unavailable)) }
                         }
-                        items(classes, key = { "class-${it.id}" }) { row ->
+                        items(classes, key = { if (it.movedFrom == null) "class-${it.id}" else "moved-${it.id}" }) { row ->
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     Text(row.name, style = MaterialTheme.typography.titleMedium)

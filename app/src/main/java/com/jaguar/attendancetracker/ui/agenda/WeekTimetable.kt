@@ -47,7 +47,8 @@ internal data class WeekTimetable(
         return recurring + moves.filter { row ->
             val term = terms[row.subject.semesterId]
             row.record.date == date && row.record.rescheduledFrom != null &&
-                term != null && !term.isArchived && !row.subject.isEnded
+                term != null && !term.isArchived && !row.subject.isEnded &&
+                row.subject.startDate <= date && term.startDate <= date && (term.endDate?.let { date <= it } ?: true)
         }.sortedBy { it.record.id }.map { row ->
             WeekClass(row.record.id, row.subject.name, terms.getValue(row.subject.semesterId).name,
                 row.record.status == AttendanceStatus.CANCELLED, row.record.rescheduledFrom)

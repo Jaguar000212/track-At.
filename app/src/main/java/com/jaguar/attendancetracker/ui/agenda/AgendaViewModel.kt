@@ -30,11 +30,11 @@ internal class AgendaViewModel @Inject constructor(private val db: AttendanceDat
             db.sessionRecordDao().observeCancelledOccurrences(first, last),
             db.attendanceRecordDao().observeMoves(first, last),
         ) { entries, moves ->
-                val result: WeekCancellationState = WeekCancellationState.Ready(entries.mapNotNull { row ->
-                    row.sessionId?.let { WeekCancellation(it, row.date) }
-                }.toSet(), moves)
-                result
-            }.onStart { emit(WeekCancellationState.Loading) }
+            val result: WeekCancellationState = WeekCancellationState.Ready(entries.mapNotNull { row ->
+                row.sessionId?.let { WeekCancellation(it, row.date) }
+            }.toSet(), moves)
+            result
+        }.onStart { emit(WeekCancellationState.Loading) }
             .catch { emit(WeekCancellationState.Unavailable) }
 
     val state = combine(db.boardItemDao().observeAll(), db.examDao().observeAll()) { tasks, exams ->

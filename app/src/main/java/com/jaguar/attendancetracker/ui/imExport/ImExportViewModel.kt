@@ -64,9 +64,12 @@ class ImExportViewModel @Inject constructor(
                         schedule = if (includeSchedule) ieRepo.getAllSessionRecords().first() else null,
                         attendance = if (includeAttendance) ieRepo.getAllAttendanceRecords().first() else null,
                     )
+                    if (backup.attendance.orEmpty().any { it.rescheduledFrom != null }) throw PlannerBackupRequiresPlannerRestore()
                     AttendanceBackupFiles.write(backup) { context.contentResolver.openOutputStream(uri, "wt") }
                 }
                 finish(R.string.attendance_backup_saved)
+            } catch (_: PlannerBackupRequiresPlannerRestore) {
+                finish(R.string.class_move_use_planner_export, true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
