@@ -69,6 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
+import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
