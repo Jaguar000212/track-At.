@@ -146,6 +146,41 @@ fun DayView(
             },
         )
     }
+    val moving by viewModel.moving.collectAsStateWithLifecycle()
+    val moveResult by viewModel.moveResult.collectAsStateWithLifecycle()
+    var moveSource by remember { mutableStateOf<AttendanceWithSubject?>(null) }
+    LaunchedEffect(currentDate) { moveSource = null }
+    moveSource?.let { source ->
+        val today = LocalDate.now()
+        val picker = rememberDatePickerState(initialSelectedDateMillis =
+            maxOf(source.record.date.plusDays(1), today).toPickerDateMillis())
+        val destination = picker.selectedDateMillis?.fromPickerDateMillis()
+        DatePickerDialog(
+            onDismissRequest = { moveSource = null },
+            confirmButton = {
+                TextButton(
+                    enabled = destination != null && destination >= today && destination != source.record.date && !moving,
+                    onClick = { moveSource = null; destination?.let { viewModel.moveClass(source.record, it) } },
+                ) { Text(stringResource(R.string.class_move_action)) }
+            },
+            dismissButton = { TextButton(onClick = { moveSource = null }) { Text(stringResource(android.R.string.cancel)) } },
+        ) {
+            DatePicker(state = picker, title = {
+                Text(stringResource(R.string.class_move_title, source.subject.name), Modifier.padding(16.dp))
+            }, headline = {
+                Text(stringResource(R.string.class_move_explanation), Modifier.padding(16.dp))
+            })
+        }
+    }
+    moveResult?.let { success ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissMoveResult,
+            title = { Text(stringResource(if (success) R.string.class_move_saved else R.string.class_move_failed)) },
+            text = { Text(stringResource(if (success) R.string.class_move_saved_detail else R.string.class_move_failed_detail)) },
+            confirmButton = { TextButton(onClick = viewModel::dismissMoveResult) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
+
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = currentDate.toPickerDateMillis()
     )
@@ -263,6 +298,7 @@ fun DayView(
                                     record = it.record,
                                     subject = it.subject,
                                     semester = semesterCaptionLabel(captions[it.subject.semesterId]),
+                                    onMove = if (moving) null else ({ moveSource = it }),
                                     onPresent = {
                                         viewModel.markPresent(it)
                                     },

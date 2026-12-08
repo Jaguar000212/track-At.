@@ -17,6 +17,11 @@ class AttendanceRepository @Inject constructor(
 
     fun getAttendanceWithSubjects(date: LocalDate) = attendanceRecordDao.getWithSubjects(date)
 
+    fun observeMoves(first: LocalDate, last: LocalDate) = attendanceRecordDao.observeMoves(first, last)
+
+    suspend fun moveUnmarkedOccurrence(expected: AttendanceRecord, destination: LocalDate, today: LocalDate): Boolean =
+        attendanceRecordDao.moveUnmarkedOccurrence(expected, destination, today)
+
     suspend fun addAttendance(record: AttendanceRecord): Boolean =
         attendanceRecordDao.insertOperational(record)
 

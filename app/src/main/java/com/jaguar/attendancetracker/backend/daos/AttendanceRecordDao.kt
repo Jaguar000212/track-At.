@@ -37,9 +37,10 @@ interface AttendanceRecordDao {
     @Query("SELECT EXISTS(SELECT 1 FROM AttendanceRecords WHERE rescheduledFrom = :date AND sessionId = :sessionId)")
     suspend fun hasMovedOccurrence(date: LocalDate, sessionId: UUID): Boolean
 
+    @Transaction
     @Query("SELECT * FROM AttendanceRecords WHERE rescheduledFrom BETWEEN :first AND :last OR " +
         "(rescheduledFrom IS NOT NULL AND date BETWEEN :first AND :last)")
-    fun observeMoves(first: LocalDate, last: LocalDate): Flow<List<AttendanceRecord>>
+    fun observeMoves(first: LocalDate, last: LocalDate): Flow<List<AttendanceWithSubject>>
 
     /** Serialize the eligibility check with archive updates and the new record insert. */
     @Transaction

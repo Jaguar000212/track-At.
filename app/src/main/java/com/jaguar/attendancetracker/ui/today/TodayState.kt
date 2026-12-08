@@ -51,11 +51,12 @@ internal fun todaySnapshot(
     date: LocalDate,
     records: List<AttendanceWithSubject>,
     timetable: List<SessionsWithSubject>,
+    movedFromToday: Set<UUID> = emptySet(),
 ): TodayState.Ready {
     val todayRecords = records.filter { it.record.date == date }
     val savedSessions = todayRecords.mapNotNull { it.record.sessionId }.toHashSet()
     val eligible = timetable.filter {
-        it.session.dayOfWeek == date.dayOfWeek.value &&
+        it.session.id !in movedFromToday && it.session.dayOfWeek == date.dayOfWeek.value &&
             !it.session.startDate.isAfter(date) && !it.subject.startDate.isAfter(date)
     }.sortedBy { it.session.orderNo }
     val scheduled = eligible.filter { it.session.id !in savedSessions }

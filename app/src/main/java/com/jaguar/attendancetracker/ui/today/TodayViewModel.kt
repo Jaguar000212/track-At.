@@ -51,8 +51,10 @@ internal class TodayViewModel @Inject constructor(
         combine(
             attendance.getAttendanceWithSubjects(date),
             schedule.getOperationalSessionsWithSubjects(),
-        ) { records, timetable ->
-            val snapshot: TodayState = todaySnapshot(date, records, timetable)
+            attendance.observeMoves(date, date),
+        ) { records, timetable, moves ->
+            val movedFrom = moves.mapNotNull { row -> row.record.sessionId?.takeIf { row.record.rescheduledFrom == date } }.toSet()
+            val snapshot: TodayState = todaySnapshot(date, records, timetable, movedFrom)
             snapshot
         }.onStart { emit(TodayState.Loading(date)) }
             .catch { emit(TodayState.Error(date)) }

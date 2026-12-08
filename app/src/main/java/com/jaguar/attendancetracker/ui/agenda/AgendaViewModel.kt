@@ -3,12 +3,10 @@ package com.jaguar.attendancetracker.ui.agenda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jaguar.attendancetracker.backend.AttendanceDatabase
-import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -28,11 +26,14 @@ internal class AgendaViewModel @Inject constructor(private val db: AttendanceDat
     }.catch { emit(WeekTimetable(available = false)) }
 
     fun observeCancellations(first: LocalDate, last: LocalDate): Flow<WeekCancellationState> =
-        db.sessionRecordDao().observeCancelledOccurrences(first, last)
-            .map<List<AttendanceRecord>, WeekCancellationState> { entries ->
-                WeekCancellationState.Ready(entries.mapNotNull { row ->
+        combine(
+            db.sessionRecordDao().observeCancelledOccurrences(first, last),
+            db.attendanceRecordDao().observeMoves(first, last),
+        ) { entries, moves ->
+                val result: WeekCancellationState = WeekCancellationState.Ready(entries.mapNotNull { row ->
                     row.sessionId?.let { WeekCancellation(it, row.date) }
-                }.toSet())
+                }.toSet(), moves)
+                result
             }.onStart { emit(WeekCancellationState.Loading) }
             .catch { emit(WeekCancellationState.Unavailable) }
 

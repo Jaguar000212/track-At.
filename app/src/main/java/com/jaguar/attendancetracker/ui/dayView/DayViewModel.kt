@@ -106,6 +106,30 @@ class DayViewModel @Inject constructor(
         }
     }
 
+    private val _moveResult = MutableStateFlow<Boolean?>(null)
+    val moveResult: StateFlow<Boolean?> = _moveResult
+    private val _moving = MutableStateFlow(false)
+    val moving: StateFlow<Boolean> = _moving
+
+    fun dismissMoveResult() { _moveResult.value = null }
+
+    internal fun moveClass(expected: AttendanceRecord, destination: LocalDate) {
+        if (_moving.value) return
+        _moving.value = true
+        viewModelScope.launch {
+            try {
+                _moveResult.value = _currentDate.value == expected.date &&
+                    attendanceRepo.moveUnmarkedOccurrence(expected, destination, LocalDate.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _moveResult.value = false
+            } finally {
+                _moving.value = false
+            }
+        }
+    }
+
     fun markPresent(record: AttendanceWithSubject) {
         viewModelScope.launch { attendanceRepo.markPresent(record) }
     }

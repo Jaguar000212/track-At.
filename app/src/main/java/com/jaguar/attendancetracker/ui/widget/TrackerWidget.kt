@@ -49,6 +49,7 @@ class TrackerWidget : GlanceAppWidget() {
         val subjectsFlow = repos.scheduleRepo().getAllSubjects()
         val sessionsWithSubjectsFlow = repos.scheduleRepo().getOperationalSessionsWithSubjects()
         val attendanceFlow = repos.attendanceRepo().getAttendanceWithSubjects(today)
+        val movesFlow = repos.attendanceRepo().observeMoves(today, today)
 
         val colors = ColorProviders(
             light = lightColorScheme(), dark = darkColorScheme()
@@ -61,10 +62,12 @@ class TrackerWidget : GlanceAppWidget() {
             val allSessions = sessionsWithSubjectsFlow.collectAsState(emptyList()).value
             val todayAttendance = attendanceFlow.collectAsState(emptyList()).value
 
-            val todayClasses = remember(allSessions, todayAttendance) {
+            val moves = movesFlow.collectAsState(emptyList()).value
+            val todayClasses = remember(allSessions, todayAttendance, moves) {
+                val suppressed = moves.mapNotNull { row -> row.record.sessionId?.takeIf { row.record.rescheduledFrom == today } }.toSet()
                 val dayOfWeek = today.dayOfWeek.value
 
-                val scheduledForToday = allSessions.filter { it.session.dayOfWeek == dayOfWeek && it.session.startDate <= today }
+                val scheduledForToday = allSessions.filter { it.session.id !in suppressed && it.session.dayOfWeek == dayOfWeek && it.session.startDate <= today }
                     .sortedBy { it.session.orderNo }
 
                 val attendanceMap = todayAttendance.associateBy { it.record.sessionId }
