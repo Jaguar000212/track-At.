@@ -77,7 +77,7 @@ class LegacyAttendanceMigrationTest {
                 assertRows(db, "SELECT id FROM Exams", emptyList())
                 assertRows(db, "PRAGMA foreign_keys", listOf(listOf("1")))
                 assertRows(db, "PRAGMA foreign_key_check", emptyList())
-                assertEquals(expectedSchema, db.query(oldSchema).use(::snapshot))
+                assertEquals(expectedSchemaWithClassMoves(expectedSchema), db.query(oldSchema).use(::snapshot))
                 expectedRows.forEach { (table, rows) ->
                     assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 }
@@ -150,7 +150,7 @@ class LegacyAttendanceMigrationTest {
             try {
                 val db = migrated.openHelper.writableDatabase
                 assertEquals(DB_VERSION, db.version)
-                assertEquals(expectedSchema, db.query(oldSchema).use(::snapshot))
+                assertEquals(expectedSchemaWithClassMoves(expectedSchema), db.query(oldSchema).use(::snapshot))
                 expectedRows.forEach { (table, rows) ->
                     assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 }
@@ -288,6 +288,19 @@ class LegacyAttendanceMigrationTest {
         }
     }
 
+    // Room 14 adds exactly one nullable column and one unique index to the legacy schema.
+    private fun expectedSchemaWithClassMoves(legacy: List<List<Any?>>): List<List<Any?>> =
+        (legacy.map { row ->
+            if (row.first() == "AttendanceRecords") {
+                listOf(row.first(), (row[1] as String).replace(
+                    "classType TEXT NOT NULL,", "classType TEXT NOT NULL, `rescheduledFrom` INTEGER,",
+                ))
+            } else row
+        } + listOf(listOf(
+            "index_AttendanceRecords_sessionId_rescheduledFrom",
+            "CREATE UNIQUE INDEX `index_AttendanceRecords_sessionId_rescheduledFrom` ON `AttendanceRecords` (`sessionId`, `rescheduledFrom`)",
+        ))).sortedBy { it.first() as String }
+
     private fun rowsSql(table: String): String = when (table) {
         "BoardItems" -> "SELECT id, title, dueDate, isDone FROM BoardItems ORDER BY id"
         "AttendanceRecords" -> "SELECT id, subjectId, sessionId, date, status, classType FROM AttendanceRecords ORDER BY id"
@@ -360,8 +373,11 @@ class LegacyAttendanceMigrationTest {
                         )
                         assertRows(
                             db,
-                            "SELECT name, \"unique\" FROM pragma_index_list('$table') WHERE origin = 'c'",
-                            listOf(listOf("index_${table}_subjectId", "0")),
+                            "SELECT name, \"unique\" FROM pragma_index_list('$table') WHERE origin = 'c' ORDER BY name",
+                            if (table == "AttendanceRecords") listOf(
+                                listOf("index_AttendanceRecords_sessionId_rescheduledFrom", "1"),
+                                listOf("index_AttendanceRecords_subjectId", "0"),
+                            ) else listOf(listOf("index_${table}_subjectId", "0")),
                         )
                         assertRows(
                             db, "SELECT name FROM pragma_index_info('index_${table}_subjectId')",
