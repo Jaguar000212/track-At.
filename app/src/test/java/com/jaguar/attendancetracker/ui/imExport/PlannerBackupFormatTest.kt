@@ -89,6 +89,27 @@ class PlannerBackupFormatTest {
         }
     }
 
+    @Test fun movedOccurrenceRoundTripsAndConflictingOriginIsRejected() {
+        val moved = attendance.attendance!!.first().copy(
+            sessionId = id(3), date = date.plusDays(2), rescheduledFrom = date,
+        )
+        val snapshot = full.copy(attendance = attendance.copy(attendance = listOf(moved)),
+            exams = emptyList(), boardChecklist = emptyList())
+        val encoded = PlannerBackupFormat.encode(snapshot)
+        assertEquals(4, JsonParser.parseString(encoded).asJsonObject["version"].asInt)
+        assertEquals(snapshot, PlannerBackupFormat.decode(encoded.reader()))
+
+        val origin = moved.copy(id = id(50), date = date, rescheduledFrom = null)
+        val duplicateDestination = moved.copy(id = id(51), rescheduledFrom = null)
+        for (conflict in listOf(origin, duplicateDestination)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                PlannerBackupFormat.encode(snapshot.copy(
+                    attendance = snapshot.attendance.copy(attendance = listOf(conflict, moved)),
+                ))
+            }
+        }
+    }
+
     @Test fun emptyCollectionsAreCompleteButMissingCollectionsAreNot() {
         val golden = """
             {"format":"track-at-planner","version":1,"attendance":{"version":10,"timestamp":42,

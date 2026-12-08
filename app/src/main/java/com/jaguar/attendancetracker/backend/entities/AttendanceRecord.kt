@@ -15,7 +15,7 @@ import java.util.UUID
         parentColumns = ["id"],
         childColumns = ["subjectId"],
         onDelete = ForeignKey.CASCADE
-    )], indices = [Index("subjectId")]
+    )], indices = [Index("subjectId"), Index(value = ["sessionId", "rescheduledFrom"], unique = true)]
 )
 data class AttendanceRecord(
     @PrimaryKey val id: UUID = UUID.randomUUID(),
@@ -25,5 +25,6 @@ data class AttendanceRecord(
     val date: LocalDate,
 
     val status: AttendanceStatus?,
-    val classType: ClassType
+    val classType: ClassType,
+    val rescheduledFrom: LocalDate? = null,
 )

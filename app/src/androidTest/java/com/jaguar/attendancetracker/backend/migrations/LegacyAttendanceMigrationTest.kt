@@ -68,7 +68,7 @@ class LegacyAttendanceMigrationTest {
                 }
 
             fun open() = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13).build()
+                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14).build()
 
             val migrated = open()
             try {
@@ -77,7 +77,7 @@ class LegacyAttendanceMigrationTest {
                 assertRows(db, "SELECT id FROM Exams", emptyList())
                 assertRows(db, "PRAGMA foreign_keys", listOf(listOf("1")))
                 assertRows(db, "PRAGMA foreign_key_check", emptyList())
-                assertEquals(expectedSchema, db.query(oldSchema).use(::snapshot))
+                assertEquals(expectedSchemaWithClassMoves(expectedSchema), db.query(oldSchema).use(::snapshot))
                 expectedRows.forEach { (table, rows) ->
                     assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 }
@@ -123,7 +123,7 @@ class LegacyAttendanceMigrationTest {
         val archiveLinked = Exam(title = "Retake", semesterId = UUID(0, 2))
 
         fun open() = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-            .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13).build()
+            .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14).build()
 
         try {
             val file = context.getDatabasePath(name)
@@ -150,7 +150,7 @@ class LegacyAttendanceMigrationTest {
             try {
                 val db = migrated.openHelper.writableDatabase
                 assertEquals(DB_VERSION, db.version)
-                assertEquals(expectedSchema, db.query(oldSchema).use(::snapshot))
+                assertEquals(expectedSchemaWithClassMoves(expectedSchema), db.query(oldSchema).use(::snapshot))
                 expectedRows.forEach { (table, rows) ->
                     assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 }
@@ -229,13 +229,16 @@ class LegacyAttendanceMigrationTest {
                 }
             }
             val migrated = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration12TO13).build()
+                .addMigrations(Migration12TO13, Migration13TO14).build()
             try {
                 val db = migrated.openHelper.writableDatabase
-                assertEquals(13, db.version)
+                assertEquals(DB_VERSION, db.version)
                 for ((table, rows) in expected) assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 assertRows(db, "SELECT isPinned FROM BoardItems ORDER BY id", listOf(listOf("0"), listOf("0")))
                 assertRows(db, "SELECT id FROM BoardChecklistItems", emptyList())
+                assertRows(db, "SELECT COUNT(*) FROM AttendanceRecords WHERE rescheduledFrom IS NOT NULL", listOf(listOf("0")))
+                assertRows(db, "SELECT name FROM pragma_index_info('index_AttendanceRecords_sessionId_rescheduledFrom')",
+                    listOf(listOf("sessionId"), listOf("rescheduledFrom")))
                 assertRows(db, "PRAGMA foreign_keys", listOf(listOf("1")))
                 assertRows(db, "PRAGMA foreign_key_check", emptyList())
                 assertRows(db, "SELECT \"table\", \"from\", \"to\", on_delete FROM pragma_foreign_key_list('BoardChecklistItems')",
@@ -285,10 +288,23 @@ class LegacyAttendanceMigrationTest {
         }
     }
 
-    private fun rowsSql(table: String): String = if (table == "BoardItems") {
-        "SELECT id, title, dueDate, isDone FROM BoardItems ORDER BY id"
-    } else {
-        "SELECT * FROM $table ORDER BY id"
+    // Room 14 adds exactly one nullable column and one unique index to the legacy schema.
+    private fun expectedSchemaWithClassMoves(legacy: List<List<Any?>>): List<List<Any?>> =
+        (legacy.map { row ->
+            if (row.first() == "AttendanceRecords") {
+                listOf(row.first(), (row[1] as String).replace(
+                    "classType TEXT NOT NULL,", "classType TEXT NOT NULL, `rescheduledFrom` INTEGER,",
+                ))
+            } else row
+        } + listOf(listOf(
+            "index_AttendanceRecords_sessionId_rescheduledFrom",
+            "CREATE UNIQUE INDEX `index_AttendanceRecords_sessionId_rescheduledFrom` ON `AttendanceRecords` (`sessionId`, `rescheduledFrom`)",
+        ))).sortedBy { it.first() as String }
+
+    private fun rowsSql(table: String): String = when (table) {
+        "BoardItems" -> "SELECT id, title, dueDate, isDone FROM BoardItems ORDER BY id"
+        "AttendanceRecords" -> "SELECT id, subjectId, sessionId, date, status, classType FROM AttendanceRecords ORDER BY id"
+        else -> "SELECT * FROM $table ORDER BY id"
     }
 
     private fun verifyMigration(fromVersion: Int, expectedOrder: Int) {
@@ -304,7 +320,7 @@ class LegacyAttendanceMigrationTest {
             }
 
             val room = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13)
+                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14)
                 .build()
             try {
                     // Opening through Room runs its actual migration transaction and schema validation.
@@ -357,8 +373,11 @@ class LegacyAttendanceMigrationTest {
                         )
                         assertRows(
                             db,
-                            "SELECT name, \"unique\" FROM pragma_index_list('$table') WHERE origin = 'c'",
-                            listOf(listOf("index_${table}_subjectId", "0")),
+                            "SELECT name, \"unique\" FROM pragma_index_list('$table') WHERE origin = 'c' ORDER BY name",
+                            if (table == "AttendanceRecords") listOf(
+                                listOf("index_AttendanceRecords_sessionId_rescheduledFrom", "1"),
+                                listOf("index_AttendanceRecords_subjectId", "0"),
+                            ) else listOf(listOf("index_${table}_subjectId", "0")),
                         )
                         assertRows(
                             db, "SELECT name FROM pragma_index_info('index_${table}_subjectId')",

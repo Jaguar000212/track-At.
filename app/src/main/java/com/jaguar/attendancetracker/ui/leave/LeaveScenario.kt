@@ -71,10 +71,12 @@ internal fun leaveFacts(snapshot: LeaveSnapshot, range: LeaveDateRange, today: L
             !ambiguousHistory && subject.attendedClasses.toLong() == present && subject.totalClasses.toLong() == counted
         }
         val weekly = sessions[subject.id].orEmpty().groupBy { it.dayOfWeek }
+        val moves = records.filter { it.rescheduledFrom != null && it.sessionId != null }
+        val movedOrigins = moves.map { it.sessionId to it.rescheduledFrom }.toHashSet()
         val knownTimed = (0L..ChronoUnit.DAYS.between(first, last)).sumOf { offset ->
             val date = first.plusDays(offset)
             weekly[date.dayOfWeek.value].orEmpty().count { slot ->
-                !slot.startDate.isAfter(date) &&
+                !slot.startDate.isAfter(date) && (slot.id to date) !in movedOrigins &&
                     attendanceBySessionAndDate[slot.id to date].orEmpty().none { it.status != null }
             }
         }
@@ -82,7 +84,8 @@ internal fun leaveFacts(snapshot: LeaveSnapshot, range: LeaveDateRange, today: L
         val knownExtras = records.filter {
             it.classType == ClassType.EXTRA && it.sessionId == null && it.status == null && it.date in first..last
         }.distinctBy { it.id }.size
-        LeaveSubjectFacts(subject, counts, knownTimed, knownExtras)
+        val movedIntoRange = moves.count { it.status == null && it.date in first..last }
+        LeaveSubjectFacts(subject, counts, knownTimed + movedIntoRange, knownExtras)
     }.sortedWith(compareBy<LeaveSubjectFacts> { it.subject.name }.thenBy { it.subject.id })
 
     return LeaveFacts(

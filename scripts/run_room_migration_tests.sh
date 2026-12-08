@@ -125,6 +125,9 @@ required_fixtures=(
     consentClaimsOnceAndDateRoundTripCannotReviveOldWork \
     defaultWorkManagerKeepsOneDelayedRequestPerExam
     upcomingExamChoosesAfterApplyingSemesterScope
+    plannerV4RestoresMovedDateAndOldVersionCannotApplyIt
+    plannerV4KeepsDifferentMarkedOriginRatherThanImportingAMoveOverIt
+    moveActionOnlyAppearsForAnUnmarkedScheduledClass
 )
 # Keep the named fixtures mandatory, but let newly added tests grow the suite.
 passed_count="$(sed -nE 's/^OK \(([1-9][0-9]*) tests\)$/\1/p' "$results/instrumentation.txt")"

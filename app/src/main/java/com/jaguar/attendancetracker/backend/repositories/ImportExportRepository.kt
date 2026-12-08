@@ -27,6 +27,15 @@ class ImportExportRepository @Inject constructor(
         attendance: List<com.jaguar.attendancetracker.backend.entities.AttendanceRecord>?
     ) {
         database.withTransaction {
+            val moves = if (attendance.isNullOrEmpty()) emptyList() else attendanceRecordDao.readMoves()
+            val movedById = moves.associateBy { it.id }
+            val movedByOccurrence = moves.flatMap { row ->
+                listOf(row.sessionId to row.date, row.sessionId to row.rescheduledFrom)
+            }.toHashSet()
+            require(attendance.orEmpty().none { row ->
+                row.rescheduledFrom != null || row.id in movedById ||
+                    (row.sessionId != null && (row.sessionId to row.date) in movedByOccurrence)
+            }) { "Use Planner Backup for moved attendance" }
             semesterDao.upsertAll(semesters ?: emptyList())
             subjectDao.upsertAll(subjects ?: emptyList())
             sessionRecordDao.upsertAll(sessions ?: emptyList())

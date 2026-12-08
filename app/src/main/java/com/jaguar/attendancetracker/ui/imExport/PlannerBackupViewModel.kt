@@ -59,7 +59,7 @@ internal class PlannerBackupViewModel @Inject constructor(
     @param:ApplicationContext context: Context,
 ) : ViewModel() {
     private val resolver = context.contentResolver
-    private val files = PlannerBackupFiles(PlannerRestoreRepository(database), PlannerBackupVersion.V3)
+    private val files = PlannerBackupFiles(PlannerRestoreRepository(database), PlannerBackupVersion.V4)
     private val state = MutableStateFlow<PlannerBackupState>(PlannerBackupState.Idle)
     val uiState = state.asStateFlow()
     private var reading: Job? = null
@@ -206,14 +206,6 @@ private fun PlannerBackupState.Review.receipt(
     blockedReasons = blockedReasons,
     subjectsRecounted = subjectsRecounted,
 )
-
-internal fun PlannerMergePreview.blockedReasons(): Map<PlannerMergeBlockReason, Int> =
-    sequenceOf<List<PlannerMergeRow<*>>>(semesters, subjects, schedule, attendance, board, exams, boardChecklist)
-        .flatMap { it.asSequence() }
-        .mapNotNull { it.dependency?.reason }
-        .groupingBy { it }
-        .eachCount()
-        .toSortedMap()
 
 internal fun PlannerMergePreview.toCounts(version: PlannerBackupVersion): List<PlannerBackupCounts> = buildList {
     add(semesters.counts(R.string.planner_backup_semesters))

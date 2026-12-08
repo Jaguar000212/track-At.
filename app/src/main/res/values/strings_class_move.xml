@@ -1,0 +1,12 @@
+<resources>
+    <string name="class_move_action">Move class</string>
+    <string name="class_move_title">Move %1$s</string>
+    <string name="class_move_explanation">Choose a new date. Only this unmarked class will move.</string>
+    <string name="class_move_from">Moved from %1$s</string>
+    <string name="class_move_saved">Class moved</string>
+    <string name="class_move_saved_detail">You can mark it on its new date. Your weekly timetable is unchanged.</string>
+    <string name="class_move_failed">Class could not move</string>
+    <string name="class_move_failed_detail">The class may have changed or the new date may already have this occurrence. Check the class and choose another date.</string>
+    <string name="class_move_restore_conflict">A saved class conflicts with a moved occurrence.</string>
+    <string name="class_move_use_planner_export">Use Planner Backup to include moved classes and their original dates.</string>
+</resources>

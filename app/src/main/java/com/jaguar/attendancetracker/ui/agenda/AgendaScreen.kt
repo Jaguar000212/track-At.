@@ -86,7 +86,7 @@ internal fun AgendaContent(
     }
     val weekClasses = remember(timetable, days, today, cancels, semesterId) {
         if (timetable?.available != true || cancels !is WeekCancellationState.Ready) emptyMap()
-        else days.associateWith { timetable.classes(it, today, cancels.rows, semesterId) }
+        else days.associateWith { timetable.classes(it, today, cancels.rows, semesterId, cancels.moves) }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -186,11 +186,12 @@ internal fun AgendaContent(
                         } else if (!timetable.available || cancels == WeekCancellationState.Unavailable) {
                             item { Text(stringResource(R.string.agenda_classes_unavailable)) }
                         }
-                        items(classes, key = { "class-${it.id}" }) { row ->
+                        items(classes, key = { if (it.movedFrom == null) "class-${it.id}" else "moved-${it.id}" }) { row ->
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     Text(row.name, style = MaterialTheme.typography.titleMedium)
                                     Text(row.term, style = MaterialTheme.typography.bodyMedium)
+                                    row.movedFrom?.let { Text(stringResource(R.string.class_move_from, full.format(it))) }
                                     if (row.cancelled) Text(stringResource(R.string.agenda_classes_cancelled))
                                 }
                             }

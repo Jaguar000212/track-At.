@@ -30,6 +30,8 @@ import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.enums.SubjectColor
 import com.jaguar.attendancetracker.ui.theme.AppTypography
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -41,6 +43,7 @@ fun SessionCard(
     onPresent: () -> Unit,
     onAbsent: () -> Unit,
     onCancel: () -> Unit,
+    onMove: (() -> Unit)? = null,
 ) {
     val extra = record.classType == ClassType.EXTRA
     var confirmingMarked by rememberSaveable(record.id.toString(), record.status?.name) { mutableStateOf(false) }
@@ -62,9 +65,18 @@ fun SessionCard(
                 ),
                 style = AppTypography.labelLarge,
             )
+            record.rescheduledFrom?.let { date ->
+                Text(stringResource(R.string.class_move_from,
+                    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))))
+            }
             subject.roomNo?.let { Text(stringResource(R.string.attendance_room, it)) }
             subject.professor?.let { Text(stringResource(R.string.attendance_instructor, it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onMove != null && !extra && record.sessionId != null &&
+                    record.status == null && record.rescheduledFrom == null
+                ) TextButton(onClick = onMove, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.class_move_action))
+                }
                 TextButton(
                     onClick = onPresent, enabled = record.status != AttendanceStatus.PRESENT,
                     modifier = Modifier.heightIn(min = 48.dp),

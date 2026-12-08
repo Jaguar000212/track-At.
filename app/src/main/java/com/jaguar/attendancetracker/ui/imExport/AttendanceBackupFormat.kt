@@ -37,6 +37,11 @@ internal object AttendanceBackupFormat {
         } else {
             throw Exception("Invalid backup file: Missing version information.")
         }
+        val rows = jsonRoot.get("attendance")
+        if (rows?.isJsonArray == true && rows.asJsonArray.any {
+                it.isJsonObject && it.asJsonObject.has("rescheduledFrom")
+            }
+        ) throw PlannerBackupRequiresPlannerRestore()
         migrateJson(jsonRoot, jsonVersion)
         return gson.fromJson(jsonRoot, BackupData::class.java)
     }

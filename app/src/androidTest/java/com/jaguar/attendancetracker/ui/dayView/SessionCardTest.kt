@@ -71,4 +71,24 @@ class SessionCardTest {
         compose.onNode(hasText(regularLabel) and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(2, regularActions) }
     }
+    @Test fun moveActionOnlyAppearsForAnUnmarkedScheduledClass() {
+        val date = LocalDate.of(2026, 12, 7)
+        val subject = Subject(name = "Networks", semesterId = UUID.randomUUID(), startDate = date, isEnded = false,
+            color = "BLUE", professor = null, roomNo = null, notes = null)
+        val unmarked = AttendanceRecord(subjectId = subject.id, sessionId = UUID.randomUUID(),
+            date = date, status = null, classType = ClassType.REGULAR)
+        val shown = mutableStateOf(unmarked)
+        var requested = 0
+        val label = compose.activity.getString(R.string.class_move_action)
+        compose.setContent {
+            SessionCard(shown.value, subject, onPresent = {}, onAbsent = {}, onCancel = {}, onMove = { requested++ })
+        }
+        compose.onNodeWithText(label).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, requested); shown.value = unmarked.copy(status = AttendanceStatus.PRESENT) }
+        compose.onNodeWithText(label).assertDoesNotExist()
+        compose.runOnIdle { shown.value = unmarked.copy(classType = ClassType.EXTRA, sessionId = null) }
+        compose.onNodeWithText(label).assertDoesNotExist()
+        compose.runOnIdle { shown.value = unmarked.copy(rescheduledFrom = date.minusDays(1)) }
+        compose.onNodeWithText(label).assertDoesNotExist()
+    }
 }

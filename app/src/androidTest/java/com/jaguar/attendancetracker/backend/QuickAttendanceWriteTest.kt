@@ -90,4 +90,47 @@ class QuickAttendanceWriteTest {
             db.close()
         }
     }
+    @Test
+    fun moveKeepsRecordIdentityAndRejectsStaleAttendanceActions() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val monday = LocalDate.of(2026, 12, 7)
+            val wednesday = monday.plusDays(2)
+            val term = Semester(name = "Term", startDate = monday, endDate = monday.plusMonths(1))
+            val subject = Subject(name = "Math", semesterId = term.id, startDate = monday, isEnded = false,
+                color = "PINK", professor = null, roomNo = null, notes = null)
+            db.semesterDao().insert(term)
+            db.subjectDao().insert(subject)
+            val slot = SessionRecord(subjectId = subject.id, dayOfWeek = monday.dayOfWeek.value, startDate = monday)
+            db.sessionRecordDao().insert(slot)
+            val dao = db.attendanceRecordDao()
+            val source = AttendanceRecord(subjectId = subject.id, sessionId = slot.id, date = monday,
+                status = null, classType = ClassType.REGULAR)
+            val next = source.copy(id = java.util.UUID.randomUUID(), date = monday.plusWeeks(1))
+            val marked = next.copy(status = AttendanceStatus.PRESENT)
+            assertTrue(dao.insertOperational(source))
+            assertTrue(dao.insertOperational(next))
+            assertFalse(dao.moveUnmarkedOccurrence(source, monday.plusWeeks(2), monday))
+            assertFalse(dao.moveUnmarkedOccurrence(source, wednesday.minusWeeks(1), monday))
+            assertTrue(dao.markReviewedOccurrence(next, AttendanceStatus.PRESENT))
+            assertFalse(dao.moveUnmarkedOccurrence(marked, wednesday, monday))
+
+            assertTrue(dao.moveUnmarkedOccurrence(source, wednesday, monday))
+            assertFalse(dao.moveUnmarkedOccurrence(source, wednesday.plusDays(1), monday))
+            assertFalse(dao.markReviewedOccurrence(source, AttendanceStatus.ABSENT))
+            assertFalse(dao.insertOperational(source.copy(id = java.util.UUID.randomUUID())))
+            assertNull(dao.markQuickScheduled(slot.id, subject.id, monday, null, AttendanceStatus.PRESENT))
+            assertTrue(dao.getByDate(monday).isEmpty())
+            val moved = source.copy(date = wednesday, rescheduledFrom = monday)
+            assertEquals(listOf(moved), dao.getByDate(wednesday))
+            assertEquals(listOf(marked), dao.getByDate(next.date))
+            assertEquals(listOf(slot), db.sessionRecordDao().getBySubject(subject.id))
+            assertEquals(1, db.subjectDao().getOne(subject.id).totalClasses)
+            assertTrue(dao.markReviewedOccurrence(moved, AttendanceStatus.PRESENT))
+            assertEquals(2, db.subjectDao().getOne(subject.id).totalClasses)
+        } finally {
+            db.close()
+        }
+    }
 }
