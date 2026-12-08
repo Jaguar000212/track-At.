@@ -65,6 +65,7 @@ import com.jaguar.attendancetracker.backend.entities.Exam
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.navigation.PlannerEntryRequest
 import java.util.UUID
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -208,6 +209,7 @@ internal fun ExamsContent(
     focusedExam: Exam? = null,
     onDismissFocus: () -> Unit = {},
 ) {
+    val semesterId = LocalSemesterScope.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = 620.dp).fillMaxWidth().testTag("exam-list"),
@@ -254,14 +256,17 @@ internal fun ExamsContent(
                             Text(stringResource(R.string.exams_add))
                         }
                     }
-                    val dated = state.exams.filter { it.date != null }
+                    val visibleExams = state.exams.filter {
+                        semesterId == null || it.semesterId == null || it.semesterId == semesterId
+                    }
+                    val dated = visibleExams.filter { it.date != null }
                         .sortedWith(compareBy<Exam> { it.date }.thenBy { it.title }.thenBy { it.id })
                     val (scheduled, past) = dated.partition { requireNotNull(it.date) >= today }
-                    val undated = state.exams.filter { it.date == null }
+                    val undated = visibleExams.filter { it.date == null }
                         .sortedWith(compareBy<Exam> { it.title }.thenBy { it.id })
                     val terms = state.semesters.associateBy { it.id }
-                    if (state.exams.isEmpty()) {
-                        item { Text(stringResource(R.string.exams_empty)) }
+                    if (visibleExams.isEmpty()) {
+                        item { Text(stringResource(if (semesterId == null) R.string.exams_empty else R.string.semester_scope_empty_exams)) }
                     }
                     if (scheduled.isNotEmpty()) {
                         item { SectionTitle(R.string.exams_scheduled) }

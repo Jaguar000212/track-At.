@@ -30,6 +30,22 @@ class AgendaProjectionTest {
     }
 
     @Test
+    fun semesterScopeNarrowsExamsButKeepsGlobalTasksAndUnlinkedExams() {
+        val a = UUID.randomUUID()
+        val b = UUID.randomUUID()
+        val all = projectAgenda(listOf(BoardItem(title = "Task", dueDate = today)), listOf(
+            Exam(title = "A", date = today, semesterId = a),
+            Exam(title = "B", date = today, semesterId = b),
+            Exam(title = "No term", date = today),
+            Exam(title = "Undated B", semesterId = b),
+        ))
+        val filtered = all.forSemester(a)
+        assertEquals(listOf("Task", "A", "No term"), filtered.dated.getValue(today).map { it.title })
+        assertEquals(AgendaWeekReview(1, 2, 0), filtered.review(listOf(today)))
+        assertEquals(AgendaWeekReview(1, 3, 1), all.forSemester(null).review(listOf(today)))
+    }
+
+    @Test
     fun startsOnRequestedLocaleWeekdayAcrossNewYear() {
         assertEquals(
             (0L..6L).map { LocalDate.of(2026, 12, 28).plusDays(it) },

@@ -82,6 +82,22 @@ class TodayStateTest {
         assertEquals(0, afterCancelling.pendingCount)
     }
 
+    @Test
+    fun semesterScopeCannotCreateAQuickMarkTargetFromTwoPendingClasses() {
+        val first = session()
+        val other = subject.copy(id = UUID.randomUUID(), semesterId = UUID.randomUUID())
+        val second = SessionsWithSubject(first.session.copy(id = UUID.randomUUID(), subjectId = other.id), other)
+        val state = todaySnapshot(date, emptyList(), listOf(first, second))
+
+        assertEquals(listOf(first), state.forDisplay(subject.semesterId).scheduled)
+        assertEquals(2, state.pendingCount)
+        assertEquals(null, state.quickForDisplay(subject.semesterId))
+
+        val single = todaySnapshot(date, emptyList(), listOf(first))
+        assertEquals(first.session.id, single.quickForDisplay(subject.semesterId)?.sessionId)
+        assertEquals(null, single.quickForDisplay(other.semesterId))
+    }
+
     private fun session(
         order: Int = 0, day: Int = date.dayOfWeek.value, start: LocalDate = date.minusDays(1),
     ) = SessionsWithSubject(

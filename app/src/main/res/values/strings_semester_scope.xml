@@ -1,0 +1,12 @@
+<resources>
+    <string name="semester_scope_all">All semesters</string>
+    <string name="semester_scope_button">Show: %1$s</string>
+    <string name="semester_scope_title">Show a semester</string>
+    <string name="semester_scope_description">Filter Today, Week, Day, Timetable and Exams. Board tasks and exams without a semester stay visible.</string>
+    <string name="semester_scope_selected">%1$s (selected)</string>
+    <string name="semester_scope_duplicate">%1$s (%2$d)</string>
+    <string name="semester_scope_empty_classes">No classes for this semester here.</string>
+    <string name="semester_scope_empty_exams">No exams for this semester.</string>
+    <string name="semester_scope_bulk_help">Choose All semesters to use day-wide actions.</string>
+    <string name="semester_scope_reorder_help">Choose All semesters to reorder the timetable.</string>
+</resources>

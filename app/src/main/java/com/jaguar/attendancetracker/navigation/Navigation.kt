@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.jaguar.attendancetracker.ui.components.PlannerReadingWidth
+import com.jaguar.attendancetracker.ui.components.PlannerSemesterScope
 import com.jaguar.attendancetracker.ui.agenda.AgendaScreen
 import com.jaguar.attendancetracker.ui.agenda.AgendaKind
 import com.jaguar.attendancetracker.ui.board.BoardScreen
@@ -78,135 +79,143 @@ internal fun Navigation(
         if (entryAction?.first == entry) entryAction = null
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = Destinations.TODAY.route,
-        modifier = modifier,
-        enterTransition = {
-            slideInVertically(
-                initialOffsetY = { fullHeight -> fullHeight }, animationSpec = tween(300)
-            ) + fadeIn(animationSpec = tween(300))
-        },
-        exitTransition = {
-            slideOutVertically(
-                targetOffsetY = { fullHeight -> -fullHeight }, animationSpec = tween(300)
-            ) + fadeOut(animationSpec = tween(300))
-        },
-        popEnterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> -fullWidth }, animationSpec = tween(300)
-            ) + fadeIn(animationSpec = tween(300))
-        },
-        popExitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(300)
-            ) + fadeOut(animationSpec = tween(300))
-        }) {
-        composable(Destinations.TODAY.route) {
-            QuickAttendanceHost(
-                onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } },
-                onImportTimetable = { navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true } },
-            ) { openQuickClass ->
-                Today(
-                    addTask = { openWithAction(Destinations.BOARD) },
-                    addExam = { openWithAction(Destinations.EXAMS) },
-                    logClass = openQuickClass,
-                    openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
-                    openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
-                    openDayView = {
-                        // The Today shortcut opens today's date rather than restoring a historical tab.
-                        navController.navigate(Destinations.DAYVIEW.route) { launchSingleTop = true }
-                    },
-                    openInsights = {
-                        navController.navigate(Destinations.INSIGHTS.route) { launchSingleTop = true }
-                    },
-                    openLeave = {
-                        navController.navigate(Destinations.LEAVE.route) { launchSingleTop = true }
-                    },
-                    openExams = {
-                        navController.navigate(Destinations.EXAMS.route) { launchSingleTop = true }
-                    },
-                    openDashboard = {
-                        navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
-                    },
-                )
+    val showScope = when (visibleEntry?.destination?.route) {
+        Destinations.TODAY.route, Destinations.DAYVIEW.route, Destinations.SCHEDULE.route,
+        Destinations.AGENDA.route, Destinations.EXAMS.route -> true
+        else -> false
+    }
+
+    PlannerSemesterScope(showScope, modifier) { hostModifier ->
+        NavHost(
+            navController = navController,
+            startDestination = Destinations.TODAY.route,
+            modifier = hostModifier,
+            enterTransition = {
+                slideInVertically(
+                    initialOffsetY = { fullHeight -> fullHeight }, animationSpec = tween(300)
+                ) + fadeIn(animationSpec = tween(300))
+            },
+            exitTransition = {
+                slideOutVertically(
+                    targetOffsetY = { fullHeight -> -fullHeight }, animationSpec = tween(300)
+                ) + fadeOut(animationSpec = tween(300))
+            },
+            popEnterTransition = {
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth }, animationSpec = tween(300)
+                ) + fadeIn(animationSpec = tween(300))
+            },
+            popExitTransition = {
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(300)
+                ) + fadeOut(animationSpec = tween(300))
+            }) {
+            composable(Destinations.TODAY.route) {
+                QuickAttendanceHost(
+                    onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } },
+                    onImportTimetable = { navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true } },
+                ) { openQuickClass ->
+                    Today(
+                        addTask = { openWithAction(Destinations.BOARD) },
+                        addExam = { openWithAction(Destinations.EXAMS) },
+                        logClass = openQuickClass,
+                        openBoard = { navController.navigate(Destinations.BOARD.route) { launchSingleTop = true } },
+                        openAgenda = { navController.navigate(Destinations.AGENDA.route) { launchSingleTop = true } },
+                        openDayView = {
+                            // The Today shortcut opens today's date rather than restoring a historical tab.
+                            navController.navigate(Destinations.DAYVIEW.route) { launchSingleTop = true }
+                        },
+                        openInsights = {
+                            navController.navigate(Destinations.INSIGHTS.route) { launchSingleTop = true }
+                        },
+                        openLeave = {
+                            navController.navigate(Destinations.LEAVE.route) { launchSingleTop = true }
+                        },
+                        openExams = {
+                            navController.navigate(Destinations.EXAMS.route) { launchSingleTop = true }
+                        },
+                        openDashboard = {
+                            navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
+                        },
+                    )
+                }
             }
-        }
-        composable(Destinations.AGENDA.route) {
-            AgendaScreen(onBack = { navController.popBackStack() }, onOpenItem = { item ->
-                val target = if (item.kind == AgendaKind.TASK) Destinations.BOARD else Destinations.EXAMS
-                openWithAction(target, PlannerEntryRequest(item.id))
-            })
-        }
-        composable(Destinations.INSIGHTS.route) {
-            InsightsScreen(onOpenGrades = {
-                navController.navigate(Destinations.GRADES.route) { launchSingleTop = true }
-            })
-        }
-        composable(Destinations.GRADES.route) { GradesScreen() }
-        composable(Destinations.LEAVE.route) { LeaveScreen() }
-        composable(Destinations.EXAMS.route) { entry ->
-            ExamsScreen(
-                entryRequest = requestFor(entry),
-                onEntryHandled = { consume(entry) },
-                reminderExamId = latestReminder.value?.takeIf { it.first == entry && visibleEntry == entry }?.second,
-                onReminderExamHandled = { latestReminderHandled.value(entry) },
-            )
-        }
-        composable(Destinations.BOARD.route) { entry ->
-            val current = navController.currentBackStackEntryAsState().value
-            BoardScreen(
-                entryRequest = requestFor(entry),
-                onEntryHandled = { consume(entry) },
-                quickCapture = latestCapture.value == entry && current == entry,
-                onQuickCaptureHandled = { latestHandled.value(entry) },
-                sharedDraft = latestSharedCapture.value?.takeIf { it.first == entry && current == entry }?.second,
-                onSharedDraftHandled = { latestSharedHandled.value(entry) },
-            )
-        }
-        composable(Destinations.DASHBOARD.route) {
-            PlannerReadingWidth { Dashboard(navController = navController) }
-        }
-        composable(
-            "${Destinations.TERM_ROLLOVER.route}/{termId}",
-            arguments = listOf(navArgument("termId") { type = NavType.StringType }),
-        ) { PlannerReadingWidth { RolloverScreen(onDone = { navController.popBackStack() }) } }
-        composable(Destinations.DAYVIEW.route) { entry ->
-            PlannerReadingWidth {
-                DayView(openManualEntry = requestFor(entry) != null, onManualEntryHandled = { consume(entry) },
-                    onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
-            }
-        }
-        composable(Destinations.SCHEDULE.route) {
-            PlannerReadingWidth {
-                ScheduleView(onImportTimetable = {
-                    navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true }
+            composable(Destinations.AGENDA.route) {
+                AgendaScreen(onBack = { navController.popBackStack() }, onOpenItem = { item ->
+                    val target = if (item.kind == AgendaKind.TASK) Destinations.BOARD else Destinations.EXAMS
+                    openWithAction(target, PlannerEntryRequest(item.id))
                 })
             }
-        }
-        composable(Destinations.TIMETABLE_IMPORT.route) {
-            TimetableStarterScreen(onCreateTerm = {
-                navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
-            })
-        }
-        composable(
-            "${Destinations.SUBJECT.route}/{subjectId}", arguments = listOf(
-                navArgument("subjectId") { type = NavType.StringType })
-        ) {
-            PlannerReadingWidth { Subject() }
-        }
-        composable(Destinations.IM_EXPORT.route) {
-            PlannerReadingWidth {
-                ImExport(openPlannerBackup = { navController.navigate(Destinations.PLANNER_BACKUP.route) {
-                    launchSingleTop = true
-                } })
+            composable(Destinations.INSIGHTS.route) {
+                InsightsScreen(onOpenGrades = {
+                    navController.navigate(Destinations.GRADES.route) { launchSingleTop = true }
+                })
             }
-        }
-        composable(Destinations.PLANNER_BACKUP.route) {
-            PlannerBackupScreen()
-        }
-        composable(Destinations.HELP.route) {
-            PlannerReadingWidth { HelpPage() }
+            composable(Destinations.GRADES.route) { GradesScreen() }
+            composable(Destinations.LEAVE.route) { LeaveScreen() }
+            composable(Destinations.EXAMS.route) { entry ->
+                ExamsScreen(
+                    entryRequest = requestFor(entry),
+                    onEntryHandled = { consume(entry) },
+                    reminderExamId = latestReminder.value?.takeIf { it.first == entry && visibleEntry == entry }?.second,
+                    onReminderExamHandled = { latestReminderHandled.value(entry) },
+                )
+            }
+            composable(Destinations.BOARD.route) { entry ->
+                val current = navController.currentBackStackEntryAsState().value
+                BoardScreen(
+                    entryRequest = requestFor(entry),
+                    onEntryHandled = { consume(entry) },
+                    quickCapture = latestCapture.value == entry && current == entry,
+                    onQuickCaptureHandled = { latestHandled.value(entry) },
+                    sharedDraft = latestSharedCapture.value?.takeIf { it.first == entry && current == entry }?.second,
+                    onSharedDraftHandled = { latestSharedHandled.value(entry) },
+                )
+            }
+            composable(Destinations.DASHBOARD.route) {
+                PlannerReadingWidth { Dashboard(navController = navController) }
+            }
+            composable(
+                "${Destinations.TERM_ROLLOVER.route}/{termId}",
+                arguments = listOf(navArgument("termId") { type = NavType.StringType }),
+            ) { PlannerReadingWidth { RolloverScreen(onDone = { navController.popBackStack() }) } }
+            composable(Destinations.DAYVIEW.route) { entry ->
+                PlannerReadingWidth {
+                    DayView(openManualEntry = requestFor(entry) != null, onManualEntryHandled = { consume(entry) },
+                        onAddSubject = { navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true } })
+                }
+            }
+            composable(Destinations.SCHEDULE.route) {
+                PlannerReadingWidth {
+                    ScheduleView(onImportTimetable = {
+                        navController.navigate(Destinations.TIMETABLE_IMPORT.route) { launchSingleTop = true }
+                    })
+                }
+            }
+            composable(Destinations.TIMETABLE_IMPORT.route) {
+                TimetableStarterScreen(onCreateTerm = {
+                    navController.navigate(Destinations.DASHBOARD.route) { launchSingleTop = true }
+                })
+            }
+            composable(
+                "${Destinations.SUBJECT.route}/{subjectId}", arguments = listOf(
+                    navArgument("subjectId") { type = NavType.StringType })
+            ) {
+                PlannerReadingWidth { Subject() }
+            }
+            composable(Destinations.IM_EXPORT.route) {
+                PlannerReadingWidth {
+                    ImExport(openPlannerBackup = { navController.navigate(Destinations.PLANNER_BACKUP.route) {
+                        launchSingleTop = true
+                    } })
+                }
+            }
+            composable(Destinations.PLANNER_BACKUP.route) {
+                PlannerBackupScreen()
+            }
+            composable(Destinations.HELP.route) {
+                PlannerReadingWidth { HelpPage() }
+            }
         }
     }
 }

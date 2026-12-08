@@ -22,13 +22,14 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
 internal class TodayViewModel @Inject constructor(
     private val attendance: AttendanceRepository,
     schedule: ScheduleRepository,
-    database: AttendanceDatabase,
+    private val database: AttendanceDatabase,
 ) : ViewModel() {
     internal val semesterCaptions = schedule.observeSemesters().asSemesterCaptions()
 
@@ -64,12 +65,12 @@ internal class TodayViewModel @Inject constructor(
 
     // Independent read: planner failures must not hide attendance or reset Today navigation.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val planning: StateFlow<TodayPlanning> = state.map { it.date }.distinctUntilChanged()
+    fun observePlanning(semesterId: UUID?) = state.map { it.date }.distinctUntilChanged()
         .flatMapLatest { date ->
-            combine(database.boardItemDao().observeDueTask(date), database.examDao().observeUpcomingExam(date)) { task, exam ->
+            combine(database.boardItemDao().observeDueTask(date), database.examDao().observeUpcomingExam(date, semesterId)) { task, exam ->
                 val result: TodayPlanning = TodayPlanning.Ready(date, task, exam)
                 result
             }.onStart { emit(TodayPlanning.Loading) }
                 .catch { emit(TodayPlanning.Unavailable(date)) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), TodayPlanning.Loading)
+        }
 }

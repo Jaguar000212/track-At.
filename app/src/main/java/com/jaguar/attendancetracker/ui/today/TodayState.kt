@@ -35,6 +35,15 @@ internal sealed interface TodayState {
             return QuickScheduledTarget(sessionId, pending.subjectId, pending.id, date)
         }
 
+        fun forDisplay(semesterId: UUID?): Ready = if (semesterId == null) this else copy(
+            records = records.filter { it.subject.semesterId == semesterId },
+            scheduled = scheduled.filter { it.subject.semesterId == semesterId },
+        )
+
+        fun quickForDisplay(semesterId: UUID?): QuickScheduledTarget? = quickScheduled?.takeIf {
+            semesterId == null || attendanceFocusSubject?.semesterId == semesterId
+        }
+
         val markedCount = records.count {
             it.record.status == AttendanceStatus.PRESENT || it.record.status == AttendanceStatus.ABSENT
         }
