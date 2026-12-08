@@ -108,7 +108,7 @@ class ArchivedTermsTest {
             runBlocking {
                 val semesterDao = db.semesterDao()
                 val schedules = ScheduleRepository(db.sessionRecordDao(), db.subjectDao(), semesterDao)
-                val attendance = AttendanceRepository(db.attendanceRecordDao(), db.subjectDao())
+                val attendance = AttendanceRepository(db.attendanceRecordDao())
                 val historical = LocalDate.of(2025, 1, 20)
                 val nextWeek = historical.plusWeeks(1)
                 val alpha = Semester(name = "Alpha", startDate = historical, endDate = null)
@@ -221,7 +221,7 @@ class ArchivedTermsTest {
                 insertAttendance(records.toList())
             }
             val schedule = ScheduleRepository(db.sessionRecordDao(), db.subjectDao(), db.semesterDao())
-            val attendance = AttendanceRepository(db.attendanceRecordDao(), db.subjectDao())
+            val attendance = AttendanceRepository(db.attendanceRecordDao())
             val later = next.plusWeeks(1)
             val stale = old.copy(id = java.util.UUID.randomUUID(), date = later)
             assertTrue(schedule.setSchedulingPaused(subject.id, true))

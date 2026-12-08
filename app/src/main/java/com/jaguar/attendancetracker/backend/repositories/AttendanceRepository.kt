@@ -1,19 +1,16 @@
 package com.jaguar.attendancetracker.backend.repositories
 
 import com.jaguar.attendancetracker.backend.daos.AttendanceRecordDao
-import com.jaguar.attendancetracker.backend.daos.SubjectDao
 import com.jaguar.attendancetracker.backend.daos.QuickScheduledWrite
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
-import com.jaguar.attendancetracker.backend.enums.ClassType
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 
 class AttendanceRepository @Inject constructor(
     private val attendanceRecordDao: AttendanceRecordDao,
-    private val subjectDao: SubjectDao,
 ) {
     suspend fun getAttendanceByDate(date: LocalDate): List<AttendanceRecord> =
         attendanceRecordDao.getByDate(date)
@@ -42,30 +39,16 @@ class AttendanceRepository @Inject constructor(
         expected: Set<AttendanceRecord>,
     ): Boolean = attendanceRecordDao.applyBulkMark(date, target, replaceExisting, expected)
 
-    private suspend fun updateSubjectStats(subjectId: UUID) {
-        val total = attendanceRecordDao.countTotalClasses(subjectId)
-        val attended = attendanceRecordDao.countAttendedClasses(subjectId)
-        subjectDao.updateAttendanceCounts(subjectId, total, attended)
-    }
-
     suspend fun markPresent(recordWithSubject: AttendanceWithSubject) {
-        val record = recordWithSubject.record.copy(status = AttendanceStatus.PRESENT)
-        attendanceRecordDao.update(record)
-        updateSubjectStats(record.subjectId)
+        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.PRESENT)
     }
 
     suspend fun markAbsent(recordWithSubject: AttendanceWithSubject) {
-        val record = recordWithSubject.record.copy(status = AttendanceStatus.ABSENT)
-        attendanceRecordDao.update(record)
-        updateSubjectStats(record.subjectId)
+        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.ABSENT)
     }
 
     suspend fun markCancelled(recordWithSubject: AttendanceWithSubject) {
-        if (recordWithSubject.record.classType == ClassType.REGULAR) {
-            val record = recordWithSubject.record.copy(status = AttendanceStatus.CANCELLED)
-            attendanceRecordDao.update(record)
-        } else attendanceRecordDao.delete(recordWithSubject.record)
-        updateSubjectStats(recordWithSubject.record.subjectId)
+        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.CANCELLED)
     }
 
     suspend fun getAttendanceBySubject(

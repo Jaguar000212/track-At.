@@ -89,7 +89,7 @@ class BulkAttendanceTest {
                 insertSubjects(listOf(subject))
                 insertAttendance(baseline)
             }
-            block(db, AttendanceRepository(db.attendanceRecordDao(), db.subjectDao()))
+            block(db, AttendanceRepository(db.attendanceRecordDao()))
         } finally {
             db.close()
         }

@@ -34,13 +34,22 @@ interface AttendanceRecordDao {
     @Query("SELECT EXISTS(SELECT 1 FROM AttendanceRecords WHERE date = :date AND sessionId = :sessionId)")
     suspend fun hasMaterializedSession(date: LocalDate, sessionId: UUID): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM AttendanceRecords WHERE rescheduledFrom = :date AND sessionId = :sessionId)")
+    suspend fun hasMovedOccurrence(date: LocalDate, sessionId: UUID): Boolean
+
+    @Query("SELECT * FROM AttendanceRecords WHERE rescheduledFrom BETWEEN :first AND :last OR " +
+        "(rescheduledFrom IS NOT NULL AND date BETWEEN :first AND :last)")
+    fun observeMoves(first: LocalDate, last: LocalDate): Flow<List<AttendanceRecord>>
+
     /** Serialize the eligibility check with archive updates and the new record insert. */
     @Transaction
     suspend fun insertOperational(record: AttendanceRecord): Boolean {
         val extra = record.classType == ClassType.EXTRA
         if (!isOperationalSubjectEligible(record.subjectId, requireOngoing = !extra)) return false
         val session = record.sessionId
-        if (!extra && session != null && hasMaterializedSession(record.date, session)) return false
+        if (!extra && session != null &&
+            (hasMaterializedSession(record.date, session) || hasMovedOccurrence(record.date, session))
+        ) return false
         insert(record)
         return true
     }
@@ -92,12 +101,49 @@ interface AttendanceRecordDao {
     @Query("SELECT * FROM AttendanceRecords WHERE date = :date AND sessionId = :id")
     suspend fun quickMatchingRecords(id: UUID, date: LocalDate): List<AttendanceRecord>
 
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM Subjects s JOIN Semesters t ON t.id = s.semesterId
+        WHERE s.id = :subjectId AND s.isEnded = 0 AND t.isArchived = 0
+            AND s.startDate <= :date AND t.startDate <= :date
+            AND (t.endDate IS NULL OR t.endDate >= :date))
+    """)
+    suspend fun isMoveDestinationEligible(subjectId: UUID, date: LocalDate): Boolean
+
+    /** Keep a single record identity and change only its date, never a recurring slot or a mark. */
+    @Transaction
+    suspend fun moveUnmarkedOccurrence(expected: AttendanceRecord, destination: LocalDate, today: LocalDate): Boolean {
+        val sessionId = expected.sessionId ?: return false
+        if (expected.status != null || expected.classType != ClassType.REGULAR || expected.rescheduledFrom != null ||
+            destination == expected.date || destination < today || findById(expected.id) != expected
+        ) return false
+        val slot = quickEligibleSession(sessionId, expected.date.dayOfWeek.value, expected.date) ?: return false
+        if (slot.subjectId != expected.subjectId || quickMatchingRecords(sessionId, expected.date) != listOf(expected) ||
+            hasMovedOccurrence(expected.date, sessionId) || !isMoveDestinationEligible(expected.subjectId, destination)
+        ) return false
+        if (quickEligibleSession(sessionId, destination.dayOfWeek.value, destination) != null ||
+            hasMaterializedSession(destination, sessionId) || hasMovedOccurrence(destination, sessionId)
+        ) return false
+        update(expected.copy(date = destination, rescheduledFrom = expected.date))
+        return true
+    }
+
+    /** Reject a reviewed row if a concurrent move or mark has changed it. */
+    @Transaction
+    suspend fun markReviewedOccurrence(expected: AttendanceRecord, status: AttendanceStatus): Boolean {
+        if (findById(expected.id) != expected) return false
+        if (status == AttendanceStatus.CANCELLED && expected.classType == ClassType.EXTRA) delete(expected)
+        else update(expected.copy(status = status))
+        refreshBulkSubjectCounts(expected.subjectId)
+        return true
+    }
+
     /** A click represents one reviewed occurrence, not materialization of the entire day. */
     @Transaction
     suspend fun markQuickScheduled(
         sessionId: UUID, subjectId: UUID, date: LocalDate, expectedRecordId: UUID?, status: AttendanceStatus,
     ): QuickScheduledWrite? {
         if (status != AttendanceStatus.PRESENT && status != AttendanceStatus.ABSENT) return null
+        if (hasMovedOccurrence(date, sessionId)) return null
         val session = quickEligibleSession(sessionId, date.dayOfWeek.value, date) ?: return null
         if (session.subjectId != subjectId) return null
         val existing = quickMatchingRecords(sessionId, date)

@@ -68,7 +68,7 @@ class LegacyAttendanceMigrationTest {
                 }
 
             fun open() = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13).build()
+                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14).build()
 
             val migrated = open()
             try {
@@ -123,7 +123,7 @@ class LegacyAttendanceMigrationTest {
         val archiveLinked = Exam(title = "Retake", semesterId = UUID(0, 2))
 
         fun open() = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-            .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13).build()
+            .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14).build()
 
         try {
             val file = context.getDatabasePath(name)
@@ -229,7 +229,7 @@ class LegacyAttendanceMigrationTest {
                 }
             }
             val migrated = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration12TO13).build()
+                .addMigrations(Migration12TO13, Migration13TO14).build()
             try {
                 val db = migrated.openHelper.writableDatabase
                 assertEquals(13, db.version)
@@ -304,7 +304,7 @@ class LegacyAttendanceMigrationTest {
             }
 
             val room = Room.databaseBuilder(context, AttendanceDatabase::class.java, name)
-                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13)
+                .addMigrations(Migration8TO9, Migration9TO10, Migration10TO11, Migration11TO12, Migration12TO13, Migration13TO14)
                 .build()
             try {
                     // Opening through Room runs its actual migration transaction and schema validation.
