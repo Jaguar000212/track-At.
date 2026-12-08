@@ -9,7 +9,7 @@ import java.util.UUID
 
 internal enum class AgendaKind { TASK, EXAM }
 
-internal data class AgendaItem(val id: UUID, val title: String, val kind: AgendaKind, val date: LocalDate?) {
+internal data class AgendaItem(val id: UUID, val title: String, val kind: AgendaKind, val date: LocalDate?, val semesterId: UUID? = null) {
     val key: String get() = if (kind == AgendaKind.TASK) "task-$id" else "exam-$id"
 }
 
@@ -32,9 +32,15 @@ internal fun AgendaEntries.review(days: List<LocalDate>): AgendaWeekReview {
 internal fun projectAgenda(tasks: List<BoardItem>, exams: List<Exam>): AgendaEntries {
     val items = (
         tasks.filterNot { it.isDone }.map { AgendaItem(it.id, it.title, AgendaKind.TASK, it.dueDate) } +
-            exams.map { AgendaItem(it.id, it.title, AgendaKind.EXAM, it.date) }
+            exams.map { AgendaItem(it.id, it.title, AgendaKind.EXAM, it.date, it.semesterId) }
         ).sortedWith(compareBy(AgendaItem::kind, AgendaItem::title, AgendaItem::key))
     return AgendaEntries(items.filter { it.date != null }.groupBy { requireNotNull(it.date) }, items.filter { it.date == null })
+}
+
+internal fun AgendaEntries.forSemester(semesterId: UUID?): AgendaEntries {
+    if (semesterId == null) return this
+    fun visible(item: AgendaItem) = item.kind == AgendaKind.TASK || item.semesterId == null || item.semesterId == semesterId
+    return AgendaEntries(dated.mapValues { (_, items) -> items.filter(::visible) }, undated.filter(::visible))
 }
 
 internal fun agendaWeek(selected: LocalDate, firstDay: DayOfWeek): List<LocalDate> {

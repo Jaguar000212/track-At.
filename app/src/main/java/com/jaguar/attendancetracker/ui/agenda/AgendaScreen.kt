@@ -44,6 +44,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 
 @Composable
 internal fun AgendaScreen(onBack: () -> Unit, onOpenItem: (AgendaItem) -> Unit, viewModel: AgendaViewModel = hiltViewModel()) {
@@ -66,6 +67,8 @@ internal fun AgendaContent(
     observeCancellations: ((LocalDate, LocalDate) -> Flow<WeekCancellationState>)? = null,
     onShowClasses: ((Boolean) -> Unit)? = null,
 ) {
+    val semesterId = LocalSemesterScope.current
+    val visibleEntries = remember(state, semesterId) { (state as? AgendaState.Ready)?.entries?.forSemester(semesterId) }
     var showReview by rememberSaveable { mutableStateOf(false) }
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     val selected = LocalDate.ofEpochDay(selectedEpoch)
@@ -81,9 +84,9 @@ internal fun AgendaContent(
         watcher?.collectAsStateWithLifecycle(initialValue = WeekCancellationState.Loading)?.value
             ?: WeekCancellationState.Ready(emptySet())
     }
-    val weekClasses = remember(timetable, days, today, cancels) {
+    val weekClasses = remember(timetable, days, today, cancels, semesterId) {
         if (timetable?.available != true || cancels !is WeekCancellationState.Ready) emptyMap()
-        else days.associateWith { timetable.classes(it, today, cancels.rows, cancels.moves) }
+        else days.associateWith { timetable.classes(it, today, cancels.rows, semesterId, cancels.moves) }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -119,7 +122,7 @@ internal fun AgendaContent(
                     days.forEach { day ->
                         val label = if (day == today) stringResource(R.string.agenda_today_date, full.format(day))
                             else full.format(day)
-                        val count = ((state as? AgendaState.Ready)?.entries?.dated?.get(day)?.size ?: 0) +
+                        val count = (visibleEntries?.dated?.get(day)?.size ?: 0) +
                             if (showClasses) weekClasses[day].orEmpty().size else 0
                         val description = if (count == 0) label else pluralStringResource(
                             R.plurals.agenda_day_item_description, count, label, count,
@@ -145,6 +148,7 @@ internal fun AgendaContent(
                 AgendaState.Loading -> item { CircularProgressIndicator() }
                 AgendaState.Error -> item { Text(stringResource(R.string.agenda_unavailable), color = MaterialTheme.colorScheme.error) }
                 is AgendaState.Ready -> {
+                    val entries = requireNotNull(visibleEntries)
                     item {
                         FilterChip(
                             selected = showReview,
@@ -153,7 +157,7 @@ internal fun AgendaContent(
                         )
                     }
                     if (showReview) {
-                        val review = state.entries.review(days)
+                        val review = entries.review(days)
                         item {
                             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp),
@@ -167,7 +171,7 @@ internal fun AgendaContent(
                         }
                     }
                     item { AgendaHeading(full.format(selected)) }
-                    val dated = state.entries.dated[selected].orEmpty()
+                    val dated = entries.dated[selected].orEmpty()
                     val classes = if (showClasses) weekClasses[selected].orEmpty() else emptyList()
                     if (dated.isEmpty() && classes.isEmpty()) item { Text(stringResource(R.string.agenda_day_empty)) }
                     items(dated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
@@ -193,12 +197,12 @@ internal fun AgendaContent(
                             }
                         }
                     }
-                    if (state.entries.undated.isNotEmpty()) {
+                    if (entries.undated.isNotEmpty()) {
                         item {
                             AgendaHeading(stringResource(R.string.agenda_undated))
                             Text(stringResource(R.string.agenda_undated_description))
                         }
-                        items(state.entries.undated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
+                        items(entries.undated, key = { it.key }) { AgendaRow(it) { onOpenItem(it) } }
                     }
                 }
             }

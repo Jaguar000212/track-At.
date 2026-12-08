@@ -44,19 +44,6 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
-import java.util.UUID
-
-internal const val MAX_GRADE_ROWS = 50
-private val decimalPattern = Regex("(?:[0-9]+(?:[.][0-9]+)?|[.][0-9]+)")
-
-internal data class GradeDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val prior: Boolean = false,
-    val label: String = "",
-    val credits: String = "",
-    val points: String = "",
-    val counts: Boolean = true,
-)
 
 private val DraftSaver = listSaver<List<GradeDraft>, String>(
     save = { rows -> rows.flatMap { listOf(it.id, it.prior.toString(), it.label, it.credits, it.points, it.counts.toString()) } },
@@ -76,13 +63,13 @@ internal fun GradesScreen(viewModel: GradesViewModel = hiltViewModel()) {
     var rows by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(listOf(GradeDraft())) }
     var scaleText by rememberSaveable { mutableStateOf("10") }
     val separator = DecimalFormatSymbols.getInstance().decimalSeparator
-    val scale = decimal(scaleText, separator)?.takeIf { it > BigDecimal.ZERO && it <= BigDecimal("100") }
+    val scale = parseGradeDecimal(scaleText, separator)?.takeIf { it > BigDecimal.ZERO && it <= BigDecimal("100") }
     val invalid = rows.filter { row ->
         row.counts && (badNumber(row.credits, separator, BigDecimal("1000")) ||
             badNumber(row.points, separator, scale))
     }.mapTo(hashSetOf()) { it.id }
     val weights = rows.map { row ->
-        GradeWeight(decimal(row.credits, separator), decimal(row.points, separator), row.counts)
+        GradeWeight(parseGradeDecimal(row.credits, separator), parseGradeDecimal(row.points, separator), row.counts)
     }
     val resultsAvailable = scale != null && invalid.isEmpty()
     val all = if (resultsAvailable) GradeCalculation.calculate(weights, requireNotNull(scale)) else null
@@ -97,7 +84,7 @@ internal fun GradesScreen(viewModel: GradesViewModel = hiltViewModel()) {
         scope.launch {
             try {
                 notice = when (action) {
-                    GradeFileAction.SAVE -> { viewModel.save(snapshot); R.string.grades_saved }
+                    GradeFileAction.SAVE -> { viewModel.save(snapshot.forStorage(separator)); R.string.grades_saved }
                     GradeFileAction.LOAD -> {
                         val restored = viewModel.load()
                         if (restored == null) R.string.grades_no_saved_draft else {
@@ -280,20 +267,8 @@ private fun GradeResult(label: String, totals: GradeTotals?) {
     if (totals?.isProvisional == true) Text(stringResource(R.string.grades_provisional))
 }
 
-private fun decimal(value: String, separator: Char): BigDecimal? {
-    val ascii = value.trim().map { char ->
-        when {
-            char == separator -> '.'
-            char.isDigit() -> char.digitToInt().digitToChar()
-            else -> char
-        }
-    }.joinToString("")
-    if (!ascii.matches(decimalPattern)) return null
-    return ascii.toBigDecimalOrNull()
-}
-
 private fun badNumber(value: String, separator: Char, max: BigDecimal?): Boolean {
     if (value.isBlank()) return false
-    val number = decimal(value, separator) ?: return true
+    val number = parseGradeDecimal(value, separator) ?: return true
     return max != null && number > max
 }

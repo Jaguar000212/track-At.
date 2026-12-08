@@ -290,6 +290,52 @@ class PlannerRestoreApplyTest {
         }
     }
 
+    @Test
+    fun plannerV4RestoresMovedDateAndOldVersionCannotApplyIt() = withDb { db, dao ->
+        val moved = otherMark.copy(date = date.plusDays(2), status = null, rescheduledFrom = date)
+        val wire = PlannerBackupFormat.encode(PlannerBackup(
+            BackupData(timestamp = 42, semesters = listOf(term), subjects = listOf(math),
+                schedule = listOf(session), attendance = listOf(moved)),
+            board = emptyList(), exams = emptyList(), boardChecklist = emptyList(),
+        ))
+        val repo = PlannerRestoreRepository(db)
+        try {
+            repo.prepare(wire.reader(), PlannerBackupVersion.V3)
+            fail("V3 restore must not silently accept a moved class")
+        } catch (_: IllegalArgumentException) {
+            assertTrue(dao.attendance().isEmpty())
+        }
+        val prepared = repo.prepare(wire.reader(), PlannerBackupVersion.V4)
+        assertEquals(PlannerBackupVersion.V4, prepared.version)
+        assertEquals(PlannerRestoreResult.APPLIED, prepared.apply())
+        assertEquals(listOf(moved), dao.attendance())
+        assertTrue(db.attendanceRecordDao().hasMovedOccurrence(date, session.id))
+        val exported = PlannerBackupFormat.decode(repo.createBackup(PlannerBackupVersion.V4).reader())
+        assertEquals(PlannerBackupVersion.V4, exported.version)
+        assertEquals(listOf(moved), exported.attendance.attendance)
+        assertEquals(PlannerRestoreResult.NOTHING_TO_APPLY,
+            repo.prepare(wire.reader(), PlannerBackupVersion.V4).apply())
+    }
+
+    @Test
+    fun plannerV4KeepsDifferentMarkedOriginRatherThanImportingAMoveOverIt() = withDb { db, dao ->
+        dao.insertSemesters(listOf(term))
+        dao.insertSubjects(listOf(math.copy(totalClasses = 1)))
+        dao.insertSchedule(listOf(session))
+        dao.insertAttendance(listOf(otherMark))
+        val moved = otherMark.copy(id = id(20), date = date.plusDays(2), status = null, rescheduledFrom = date)
+        val wire = PlannerBackupFormat.encode(PlannerBackup(
+            BackupData(timestamp = 42, semesters = listOf(term), subjects = listOf(math),
+                schedule = listOf(session), attendance = listOf(moved)),
+            board = emptyList(), exams = emptyList(), boardChecklist = emptyList(),
+        ))
+        val pending = PlannerRestoreRepository(db).prepare(wire.reader(), PlannerBackupVersion.V4)
+        assertEquals(PlannerMergeBlockReason.MOVED_OCCURRENCE_CONFLICT,
+            pending.preview.attendance.single().dependency?.reason)
+        assertEquals(PlannerRestoreResult.NOTHING_TO_APPLY, pending.apply())
+        assertEquals(listOf(otherMark), dao.attendance())
+    }
+
     private fun v3(board: List<BoardItem>, checklist: List<BoardChecklistItem>, exams: List<Exam> = emptyList()) =
         PlannerBackupFormat.encode(PlannerBackup(
             BackupData(timestamp = 42L, semesters = emptyList(), subjects = emptyList(), schedule = emptyList(), attendance = emptyList()),

@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -69,6 +70,7 @@ import com.jaguar.attendancetracker.backend.daos.group
 import com.jaguar.attendancetracker.ui.components.AddSessionBottomSheet
 import com.jaguar.attendancetracker.ui.components.ScheduleCard
 import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -113,6 +115,7 @@ fun ScheduleView(
     viewModel: ScheduleViewModel = hiltViewModel(),
     onImportTimetable: (() -> Unit)? = null,
 ) {
+    val semesterId = LocalSemesterScope.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     val reorderError by viewModel.reorderError.collectAsStateWithLifecycle()
@@ -170,8 +173,12 @@ fun ScheduleView(
                     var showAddScheduleDialog by remember { mutableStateOf(false) }
                     var baseline by remember { mutableStateOf<List<TimetableEntry>?>(null) }
                     var draft by remember { mutableStateOf<List<TimetableEntry>?>(null) }
-                    val isEditMode = draft != null
-                    val entries = draft ?: targetState.sessionRecords
+                    LaunchedEffect(semesterId) {
+                        if (semesterId != null) { draft = null; baseline = null }
+                    }
+                    val isEditMode = draft != null && semesterId == null
+                    val entries = if (semesterId == null) draft ?: targetState.sessionRecords
+                        else targetState.sessionRecords.filter { it.order.termId == semesterId }
                     fun move(fromKey: Any, toKey: Any): Boolean {
                         val current = draft ?: targetState.sessionRecords
                         val from = current.indexOfFirst { it.order.session.id == fromKey }
@@ -209,7 +216,7 @@ fun ScheduleView(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(stringResource(R.string.timetable_empty), style = AppTypography.bodyMedium)
+                                Text(stringResource(if (semesterId == null) R.string.timetable_empty else R.string.semester_scope_empty_classes), style = AppTypography.bodyMedium)
                                 if (!isEditMode && onImportTimetable != null) {
                                     Button(onClick = onImportTimetable) { Text(stringResource(R.string.starter_title)) }
                                 }
@@ -233,6 +240,8 @@ fun ScheduleView(
                                                 },
                                             ) { Text(stringResource(R.string.timetable_save_order)) }
                                         }
+                                    } else if (semesterId != null) {
+                                        Text(stringResource(R.string.semester_scope_reorder_help))
                                     } else {
                                         TextButton(
                                             onClick = { baseline = entries; draft = entries },

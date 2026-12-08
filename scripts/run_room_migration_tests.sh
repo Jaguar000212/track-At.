@@ -57,9 +57,9 @@ timeout 90 adb shell am instrument -w -r \
     "$runner" \
     | tr -d '\r' | tee "$results/instrumentation.txt"
 # adb can return zero on assertion failure or a runner startup error.
-grep -Eq '^OK \(65 tests\)$' "$results/instrumentation.txt"
 grep -Fxq 'INSTRUMENTATION_CODE: -1' "$results/instrumentation.txt"
-for fixture in editedDraftAppendsToAnOccupiedDayWithoutMovingSavedClasses \
+required_fixtures=(
+    editedDraftAppendsToAnOccupiedDayWithoutMovingSavedClasses \
     helpReturnsToThePlannerTabItOpenedFrom \
     scheduledQuickMarkTouchesOnlyExpectedOccurrenceAndUndoRestoresOriginalPresence \
     previewIsReadOnlyApplyIsIdempotentAndArchivedChangeInvalidatesReview \
@@ -123,7 +123,19 @@ for fixture in editedDraftAppendsToAnOccupiedDayWithoutMovingSavedClasses \
     invalidOrStaleTimetableIsRejectedAndLateSlotFailureRollsBack \
     rolloverScreenReviewsSelectedCourseBeforeCreatingNewSemester \
     consentClaimsOnceAndDateRoundTripCannotReviveOldWork \
-    defaultWorkManagerKeepsOneDelayedRequestPerExam; do
+    defaultWorkManagerKeepsOneDelayedRequestPerExam
+    upcomingExamChoosesAfterApplyingSemesterScope
+    plannerV4RestoresMovedDateAndOldVersionCannotApplyIt
+    plannerV4KeepsDifferentMarkedOriginRatherThanImportingAMoveOverIt
+    moveActionOnlyAppearsForAnUnmarkedScheduledClass
+)
+# Keep the named fixtures mandatory, but let newly added tests grow the suite.
+passed_count="$(sed -nE 's/^OK \(([1-9][0-9]*) tests\)$/\1/p' "$results/instrumentation.txt")"
+[[ "$passed_count" =~ ^[1-9][0-9]*$ ]] && (( passed_count >= ${#required_fixtures[@]} )) || {
+    echo "Expected at least ${#required_fixtures[@]} passing fixtures, found ${passed_count:-none}." >&2
+    exit 1
+}
+for fixture in "${required_fixtures[@]}"; do
     grep -Fxq "INSTRUMENTATION_STATUS: test=$fixture" "$results/instrumentation.txt"
 done
 

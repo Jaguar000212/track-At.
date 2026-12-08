@@ -74,6 +74,7 @@ import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
 import com.jaguar.attendancetracker.ui.components.SessionCard
 import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.ui.theme.AppTypography
@@ -92,6 +93,7 @@ fun DayView(
     onManualEntryHandled: () -> Unit = {},
     onAddSubject: (() -> Unit)? = null,
 ) {
+    val semesterId = LocalSemesterScope.current
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -120,7 +122,8 @@ fun DayView(
     val bulkInProgress by viewModel.bulkInProgress.collectAsStateWithLifecycle()
     val bulkResult by viewModel.bulkResult.collectAsStateWithLifecycle()
     var bulkDraft by remember { mutableStateOf<BulkDraft?>(null) }
-    bulkDraft?.let { draft ->
+    LaunchedEffect(semesterId) { if (semesterId != null) bulkDraft = null }
+    bulkDraft?.takeIf { semesterId == null }?.let { draft ->
         BulkAttendanceDialog(
             draft = draft,
             onDismiss = { bulkDraft = null },
@@ -264,8 +267,9 @@ fun DayView(
 
                 is DayState.Success -> {
                     val dayRecords = (uiState as DayState.Success).dayRecords
-                    if (dayRecords.isEmpty()) Text(
-                        stringResource(R.string.attendance_empty_day),
+                    val visibleRecords = dayRecords.filter { semesterId == null || it.subject.semesterId == semesterId }
+                    if (visibleRecords.isEmpty()) Text(
+                        stringResource(if (semesterId == null) R.string.attendance_empty_day else R.string.semester_scope_empty_classes),
                         style = AppTypography.bodyMedium,
                         modifier = Modifier.align(Alignment.Center)
                     )
@@ -274,7 +278,7 @@ fun DayView(
                             state = listState,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            item {
+                            if (semesterId == null) item {
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -292,7 +296,10 @@ fun DayView(
                                 }
                                 HorizontalDivider(Modifier.padding(8.dp))
                             }
-                            items(dayRecords, key = { it.record.id }) {
+                            if (semesterId != null) item {
+                                Text(stringResource(R.string.semester_scope_bulk_help), Modifier.padding(horizontal = 16.dp))
+                            }
+                            items(visibleRecords, key = { it.record.id }) {
                                 SessionCard(
                                     modifier = Modifier.animateItem(),
                                     record = it.record,

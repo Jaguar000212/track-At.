@@ -2,6 +2,9 @@ package com.jaguar.attendancetracker.ui.agenda
 
 import com.jaguar.attendancetracker.backend.daos.TimetableEntry
 import com.jaguar.attendancetracker.backend.daos.TimetableOrderRow
+import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
+import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
+import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.backend.entities.SessionRecord
 import com.jaguar.attendancetracker.backend.entities.Subject
@@ -36,5 +39,26 @@ class WeekTimetableTest {
         assertTrue(preview.classes(date.minusWeeks(1), date).isEmpty())
         assertTrue(preview.classes(date.plusWeeks(1), date).isEmpty())
         assertTrue(preview.classes(date.plusDays(1), date).isEmpty())
+    }
+    @Test fun movedDestinationAndOriginalBothRespectSemesterScope() {
+        val monday = LocalDate.of(2026, 12, 7)
+        val wednesday = monday.plusDays(2)
+        val a = Semester(name = "A", startDate = monday, endDate = null)
+        val b = Semester(name = "B", startDate = monday, endDate = null)
+        val subject = Subject(name = "Networks", semesterId = a.id, startDate = monday,
+            isEnded = false, color = "PINK", professor = null, roomNo = null, notes = null)
+        val slot = SessionRecord(subjectId = subject.id, dayOfWeek = monday.dayOfWeek.value, startDate = monday)
+        val entry = TimetableEntry(TimetableOrderRow(slot, a.id, false), subject)
+        val week = WeekTimetable(listOf(entry), mapOf(a.id to a, b.id to b))
+        val moved = AttendanceWithSubject(AttendanceRecord(subjectId = subject.id, sessionId = slot.id,
+            date = wednesday, status = null, classType = ClassType.REGULAR, rescheduledFrom = monday), subject)
+
+        assertTrue(week.classes(monday, monday, semesterId = a.id, moves = listOf(moved)).isEmpty())
+        assertTrue(week.classes(wednesday, monday, semesterId = b.id, moves = listOf(moved)).isEmpty())
+        val destination = week.classes(wednesday, monday, semesterId = a.id, moves = listOf(moved)).single()
+        assertEquals(moved.record.id, destination.id)
+        assertEquals(monday, destination.movedFrom)
+        assertEquals(slot.id, week.classes(monday.plusWeeks(1), monday, semesterId = a.id,
+            moves = listOf(moved)).single().id)
     }
 }

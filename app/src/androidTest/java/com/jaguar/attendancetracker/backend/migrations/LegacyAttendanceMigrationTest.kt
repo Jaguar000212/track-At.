@@ -232,10 +232,13 @@ class LegacyAttendanceMigrationTest {
                 .addMigrations(Migration12TO13, Migration13TO14).build()
             try {
                 val db = migrated.openHelper.writableDatabase
-                assertEquals(13, db.version)
+                assertEquals(DB_VERSION, db.version)
                 for ((table, rows) in expected) assertEquals(table, rows, db.query(rowsSql(table)).use(::snapshot))
                 assertRows(db, "SELECT isPinned FROM BoardItems ORDER BY id", listOf(listOf("0"), listOf("0")))
                 assertRows(db, "SELECT id FROM BoardChecklistItems", emptyList())
+                assertRows(db, "SELECT COUNT(*) FROM AttendanceRecords WHERE rescheduledFrom IS NOT NULL", listOf(listOf("0")))
+                assertRows(db, "SELECT name FROM pragma_index_info('index_AttendanceRecords_sessionId_rescheduledFrom')",
+                    listOf(listOf("sessionId"), listOf("rescheduledFrom")))
                 assertRows(db, "PRAGMA foreign_keys", listOf(listOf("1")))
                 assertRows(db, "PRAGMA foreign_key_check", emptyList())
                 assertRows(db, "SELECT \"table\", \"from\", \"to\", on_delete FROM pragma_foreign_key_list('BoardChecklistItems')",
@@ -285,10 +288,10 @@ class LegacyAttendanceMigrationTest {
         }
     }
 
-    private fun rowsSql(table: String): String = if (table == "BoardItems") {
-        "SELECT id, title, dueDate, isDone FROM BoardItems ORDER BY id"
-    } else {
-        "SELECT * FROM $table ORDER BY id"
+    private fun rowsSql(table: String): String = when (table) {
+        "BoardItems" -> "SELECT id, title, dueDate, isDone FROM BoardItems ORDER BY id"
+        "AttendanceRecords" -> "SELECT id, subjectId, sessionId, date, status, classType FROM AttendanceRecords ORDER BY id"
+        else -> "SELECT * FROM $table ORDER BY id"
     }
 
     private fun verifyMigration(fromVersion: Int, expectedOrder: Int) {

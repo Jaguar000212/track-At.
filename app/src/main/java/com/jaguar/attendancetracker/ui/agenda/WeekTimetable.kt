@@ -23,7 +23,13 @@ internal data class WeekTimetable(
     val available: Boolean = true,
 ) {
     /** Current schedule only; never materialize rows or represent it as historical attendance. */
-    fun classes(date: LocalDate, today: LocalDate, cancelled: Set<WeekCancellation> = emptySet(), moves: List<AttendanceWithSubject> = emptyList()): List<WeekClass> {
+    fun classes(
+        date: LocalDate,
+        today: LocalDate,
+        cancelled: Set<WeekCancellation> = emptySet(),
+        semesterId: UUID? = null,
+        moves: List<AttendanceWithSubject> = emptyList(),
+    ): List<WeekClass> {
         if (date < today) return emptyList()
         val origins = moves.mapNotNull { row ->
             row.record.sessionId?.takeIf { row.record.rescheduledFrom == date }
@@ -32,7 +38,7 @@ internal data class WeekTimetable(
             .filter { entry ->
                 val row = entry.order
                 val term = terms[row.termId]
-                row.session.id !in origins && !row.archived && !entry.subject.isEnded && term != null && !term.isArchived &&
+                (semesterId == null || row.termId == semesterId) && row.session.id !in origins && !row.archived && !entry.subject.isEnded && term != null && !term.isArchived &&
                     row.session.dayOfWeek == date.dayOfWeek.value && row.session.startDate <= date &&
                     entry.subject.startDate <= date && term.startDate <= date &&
                     (term.endDate?.let { date <= it } ?: true)
@@ -46,7 +52,8 @@ internal data class WeekTimetable(
             .toList()
         return recurring + moves.filter { row ->
             val term = terms[row.subject.semesterId]
-            row.record.date == date && row.record.rescheduledFrom != null &&
+            (semesterId == null || row.subject.semesterId == semesterId) &&
+                row.record.date == date && row.record.rescheduledFrom != null &&
                 term != null && !term.isArchived && !row.subject.isEnded &&
                 row.subject.startDate <= date && term.startDate <= date && (term.endDate?.let { date <= it } ?: true)
         }.sortedBy { it.record.id }.map { row ->

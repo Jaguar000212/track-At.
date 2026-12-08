@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.ui.components.SemesterCaption
 import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 import java.util.UUID
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -72,10 +73,14 @@ internal fun Today(
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val planning by viewModel.planning.collectAsStateWithLifecycle()
+    val semesterId = LocalSemesterScope.current
+    val planningFlow = remember(viewModel, semesterId) { viewModel.observePlanning(semesterId) }
+    val planning by androidx.compose.runtime.key(semesterId) {
+        planningFlow.collectAsStateWithLifecycle(initialValue = TodayPlanning.Loading)
+    }
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda,
-        planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark, captions)
+        planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark, captions, semesterId)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -96,6 +101,7 @@ internal fun TodayContent(
     onQuickMark: (suspend (QuickScheduledTarget, AttendanceStatus) -> QuickScheduledWrite?)? = null,
     onQuickUndo: (suspend (QuickScheduledWrite) -> Boolean)? = null,
     captions: Map<UUID, SemesterCaption> = emptyMap(),
+    semesterId: UUID? = null,
 ) {
     val scope = rememberCoroutineScope()
     val feedback = remember { SnackbarHostState() }
@@ -130,12 +136,13 @@ internal fun TodayContent(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val ready = state as? TodayState.Ready
+            val wholeDay = state as? TodayState.Ready
+            val ready = wholeDay?.forDisplay(semesterId)
             val attendanceFocus = ready?.attendanceFocus
-            val quick = ready?.quickScheduled
+            val quick = wholeDay?.quickForDisplay(semesterId)
             val daily = (planning as? TodayPlanning.Ready)?.takeIf { it.date == state.date }
             val hasBrief = attendanceFocus != null || daily?.dueTask != null || daily?.nextExam != null
-            val showQuickStart = state is TodayState.Ready && !hasBrief
+            val showQuickStart = state is TodayState.Ready && !hasBrief && semesterId == null
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -157,12 +164,12 @@ internal fun TodayContent(
                             modifier = Modifier.semantics { heading() },
                         )
                         Text(state.date.briefDate(), style = MaterialTheme.typography.bodyLarge)
-                        if (state is TodayState.Ready) {
-                            if (state.markedCount > 0) Text(
-                                pluralStringResource(R.plurals.today_marked, state.markedCount, state.markedCount),
+                        if (ready != null) {
+                            if (ready.markedCount > 0) Text(
+                                pluralStringResource(R.plurals.today_marked, ready.markedCount, ready.markedCount),
                             )
-                            if (state.pendingCount > 0) Text(
-                                pluralStringResource(R.plurals.today_pending, state.pendingCount, state.pendingCount),
+                            if (ready.pendingCount > 0) Text(
+                                pluralStringResource(R.plurals.today_pending, ready.pendingCount, ready.pendingCount),
                             )
                         }
                         if (showQuickStart) {
@@ -247,9 +254,10 @@ internal fun TodayContent(
                     Text(stringResource(R.string.today_load_error), color = MaterialTheme.colorScheme.error)
                 }
                 is TodayState.Ready -> {
-                    if (state.records.isEmpty() && state.scheduled.isEmpty()) {
+                    val display = requireNotNull(ready)
+                    if (display.records.isEmpty() && display.scheduled.isEmpty()) {
                         item {
-                            Text(stringResource(R.string.today_empty), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(if (semesterId == null) R.string.today_empty else R.string.semester_scope_empty_classes), style = MaterialTheme.typography.bodyLarge)
                         }
                         item {
                             OutlinedButton(onClick = openDashboard, modifier = Modifier.fillMaxWidth()) {
@@ -264,7 +272,7 @@ internal fun TodayContent(
                                 modifier = Modifier.semantics { heading() },
                             )
                         }
-                        items(state.records, key = { "record-${it.record.id}" }) {
+                        items(display.records, key = { "record-${it.record.id}" }) {
                             TodayClass(
                                 it.subject.name,
                                 when (it.record.status) {
@@ -276,7 +284,7 @@ internal fun TodayContent(
                                 semesterCaptionLabel(captions[it.subject.semesterId]),
                             )
                         }
-                        items(state.scheduled, key = { "session-${it.session.id}" }) {
+                        items(display.scheduled, key = { "session-${it.session.id}" }) {
                             TodayClass(it.subject.name, R.string.today_scheduled, semesterCaptionLabel(captions[it.subject.semesterId]))
                         }
                     }
