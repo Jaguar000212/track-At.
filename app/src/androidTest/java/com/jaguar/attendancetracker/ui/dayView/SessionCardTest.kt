@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.jaguar.attendancetracker.R
@@ -48,12 +50,19 @@ class SessionCardTest {
         }
         val remove = context.getString(R.string.attendance_remove_extra)
         val detail = context.getString(R.string.attendance_remove_extra_detail)
+        val more = context.getString(R.string.handset_actions_for, subject.name)
+        fun openMenu(index: Int) {
+            compose.onAllNodes(hasContentDescription(more))[index].performClick()
+        }
+        openMenu(0)
         compose.onNodeWithText(context.getString(R.string.attendance_cancel_regular)).performClick()
         compose.runOnIdle { assertEquals(1, regularActions); assertEquals(0, extraActions) }
+        openMenu(1)
         compose.onNodeWithText(remove).performClick()
         compose.onNodeWithText(detail).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.attendance_keep_extra)).performClick()
         compose.runOnIdle { assertEquals(0, extraActions) }
+        openMenu(1)
         compose.onNodeWithText(remove).performClick()
         // Scope the positive action to the dialog, not the button under it.
         compose.onNode(hasText(remove) and
@@ -63,10 +72,12 @@ class SessionCardTest {
             regularStatus.value = AttendanceStatus.PRESENT
         }
         val regularLabel = context.getString(R.string.attendance_cancel_regular)
+        openMenu(0)
         compose.onNodeWithText(regularLabel).performClick()
         compose.onNodeWithText(context.getString(R.string.attendance_cancel_marked_detail)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.attendance_keep_mark)).performClick()
         compose.runOnIdle { assertEquals(1, regularActions) }
+        openMenu(0)
         compose.onNodeWithText(regularLabel).performClick()
         compose.onNode(hasText(regularLabel) and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(2, regularActions) }
@@ -83,12 +94,24 @@ class SessionCardTest {
         compose.setContent {
             SessionCard(shown.value, subject, onPresent = {}, onAbsent = {}, onCancel = {}, onMove = { requested++ })
         }
+        val menu = compose.activity.getString(R.string.handset_actions_for, subject.name)
+        val cancel = compose.activity.getString(R.string.attendance_cancel_regular)
+        val remove = compose.activity.getString(R.string.attendance_remove_extra)
+        fun assertMoveHidden(closeBy: String) {
+            compose.onNodeWithContentDescription(menu).performClick()
+            compose.onNodeWithText(label).assertDoesNotExist()
+            // Change the menu's owning item only after it is closed.
+            compose.onNodeWithText(closeBy).performClick()
+        }
+        compose.onNodeWithContentDescription(menu).performClick()
         compose.onNodeWithText(label).assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, requested); shown.value = unmarked.copy(status = AttendanceStatus.PRESENT) }
-        compose.onNodeWithText(label).assertDoesNotExist()
+        assertMoveHidden(cancel)
+        compose.onNodeWithText(compose.activity.getString(R.string.attendance_keep_mark)).performClick()
         compose.runOnIdle { shown.value = unmarked.copy(classType = ClassType.EXTRA, sessionId = null) }
-        compose.onNodeWithText(label).assertDoesNotExist()
+        assertMoveHidden(remove)
+        compose.onNodeWithText(compose.activity.getString(R.string.attendance_keep_extra)).performClick()
         compose.runOnIdle { shown.value = unmarked.copy(rescheduledFrom = date.minusDays(1)) }
-        compose.onNodeWithText(label).assertDoesNotExist()
+        assertMoveHidden(cancel)
     }
 }

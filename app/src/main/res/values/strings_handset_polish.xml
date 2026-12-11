@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handset_info_for">About %1$s</string>
+    <string name="handset_actions_for">More actions for %1$s</string>
+    <string name="handset_empty_term">No subjects in this semester.</string>
+    <string name="handset_present_count">%1$d present</string>
+    <string name="handset_absent_count">%1$d absent</string>
+    <string name="handset_bulk_scope">Multiple classes</string>
+    <string name="handset_attendance_saved">%1$s: %2$s</string>
+    <string name="handset_attendance_stale">Couldn’t update attendance. Check this class and try again.</string>
+    <string name="handset_grades_start">Enter course credits and grade points to see your GPA.</string>
+    <string name="handset_leave_hint">Preview how missed classes might affect attendance. Nothing is saved.</string>
+    <string name="handset_planner_heading">Planner</string>
+    <string name="handset_extra_removed">%1$s: extra class removed</string>
+    <string name="handset_mark_undone">Attendance change undone</string>
+</resources>

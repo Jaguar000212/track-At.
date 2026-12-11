@@ -133,4 +133,35 @@ class QuickAttendanceWriteTest {
             db.close()
         }
     }
+
+    @Test
+    fun dayMarkUndoRestoresTheExactPreviousStatusAndRejectsNewerMarks() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AttendanceDatabase::class.java).build()
+        try {
+            val date = LocalDate.of(2026, 12, 2)
+            val term = Semester(name = "Term", startDate = date, endDate = null)
+            val subject = Subject(name = "Math", semesterId = term.id, startDate = date, isEnded = false,
+                color = "PINK", professor = null, roomNo = null, notes = null)
+            db.semesterDao().insert(term)
+            db.subjectDao().insert(subject)
+            val dao = db.attendanceRecordDao()
+            val before = AttendanceRecord(subjectId = subject.id, sessionId = null, date = date,
+                status = null, classType = ClassType.EXTRA)
+            assertTrue(dao.insertOperational(before))
+            val present = before.copy(status = AttendanceStatus.PRESENT)
+            assertTrue(dao.markReviewedOccurrence(before, AttendanceStatus.PRESENT))
+            assertTrue(dao.markReviewedOccurrence(present, AttendanceStatus.ABSENT))
+            assertFalse(dao.undoReviewedMark(before, AttendanceStatus.PRESENT))
+            assertTrue(dao.undoReviewedMark(present, AttendanceStatus.ABSENT))
+            assertEquals(present, dao.findById(before.id))
+            assertEquals(1, db.subjectDao().getOne(subject.id).attendedClasses)
+            assertTrue(dao.undoReviewedMark(before, AttendanceStatus.PRESENT))
+            assertEquals(before, dao.findById(before.id))
+            assertEquals(0, db.subjectDao().getOne(subject.id).totalClasses)
+            assertFalse(dao.undoReviewedMark(before, AttendanceStatus.PRESENT))
+        } finally {
+            db.close()
+        }
+    }
 }

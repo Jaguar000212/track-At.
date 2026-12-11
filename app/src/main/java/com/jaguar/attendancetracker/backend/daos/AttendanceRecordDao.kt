@@ -141,6 +141,17 @@ interface AttendanceRecordDao {
         return true
     }
 
+    /** Restore only the exact mark that was just written; never replace a newer edit or move. */
+    @Transaction
+    suspend fun undoReviewedMark(previous: AttendanceRecord, applied: AttendanceStatus): Boolean {
+        if (applied == AttendanceStatus.CANCELLED || previous.status == applied ||
+            findById(previous.id) != previous.copy(status = applied)
+        ) return false
+        update(previous)
+        refreshBulkSubjectCounts(previous.subjectId)
+        return true
+    }
+
     /** A click represents one reviewed occurrence, not materialization of the entire day. */
     @Transaction
     suspend fun markQuickScheduled(

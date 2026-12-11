@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -20,17 +18,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -38,27 +34,29 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.jaguar.attendancetracker.backend.entities.Subject
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,13 +68,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
 import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
+import com.jaguar.attendancetracker.backend.entities.Subject
 import com.jaguar.attendancetracker.backend.enums.AttendanceStatus
 import com.jaguar.attendancetracker.backend.enums.ClassType
 import com.jaguar.attendancetracker.backend.repositories.bulkAttendanceTargets
-import com.jaguar.attendancetracker.ui.components.SessionCard
-import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
 import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
+import com.jaguar.attendancetracker.ui.components.PlannerAddButton
+import com.jaguar.attendancetracker.ui.components.PlannerMoreActions
+import com.jaguar.attendancetracker.ui.components.SessionCard
+import com.jaguar.attendancetracker.ui.components.attendanceStatusLabel
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
+import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import java.time.LocalDate
@@ -85,6 +87,9 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -98,6 +103,43 @@ fun DayView(
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var feedbackJob by remember { mutableStateOf<Job?>(null) }
+    var writing by remember { mutableStateOf(false) }
+
+    fun mark(record: AttendanceRecord, name: String, status: AttendanceStatus) {
+        if (writing) return
+        writing = true
+        feedbackJob?.cancel()
+        feedbackJob = scope.launch {
+            val saved = try { viewModel.markReviewed(record, status) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { false }
+            finally { writing = false }
+
+            if (!saved) {
+                messages.showSnackbar(context.getString(R.string.handset_attendance_stale))
+                return@launch
+            }
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            val undoable = status != AttendanceStatus.CANCELLED
+            if (messages.showSnackbar(
+                message = if (status == AttendanceStatus.CANCELLED && record.classType == ClassType.EXTRA)
+                    context.getString(R.string.handset_extra_removed, name)
+                else context.getString(R.string.handset_attendance_saved, name, context.getString(attendanceStatusLabel(status))),
+                actionLabel = if (undoable) context.getString(R.string.quick_class_undo) else null,
+                withDismissAction = undoable,
+                duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
+            ) == SnackbarResult.ActionPerformed) {
+                val restored = try { viewModel.undoReviewedMark(record, status) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { false }
+                messages.showSnackbar(context.getString(if (restored) R.string.handset_mark_undone else R.string.quick_class_undo_failed))
+            }
+        }
+    }
     val loadedSubjects: List<Subject>? by viewModel.subjects.collectAsStateWithLifecycle(initialValue = null)
     val subjects = loadedSubjects.orEmpty()
     val extraRejected by viewModel.extraRejected.collectAsStateWithLifecycle()
@@ -112,11 +154,6 @@ fun DayView(
         )
     }
     val listState = rememberLazyListState()
-    val isAtTop by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-        }
-    }
     val currentDate = remember(uiState) {
         uiState.date
     }
@@ -185,10 +222,6 @@ fun DayView(
         )
     }
 
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = currentDate.toPickerDateMillis()
-    )
-
     var showAddClassDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openManualEntry, uiState is DayState.Success) {
         if (openManualEntry && uiState is DayState.Success) {
@@ -196,7 +229,7 @@ fun DayView(
             onManualEntryHandled()
         }
     }
-    var showDatePicker: Boolean by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     Column {
         Row(
@@ -256,6 +289,15 @@ fun DayView(
             }
         }
 
+        if (uiState is DayState.Success) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                PlannerAddButton(R.string.day_view_add_extra) { showAddClassDialog = true }
+            }
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             when (uiState) {
                 is DayState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -280,22 +322,28 @@ fun DayView(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (semesterId == null) item {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    AttendanceStatus.entries.forEach { target ->
-                                        TextButton(
-                                            enabled = !bulkInProgress && bulkAttendanceTargets(
-                                                dayRecords.map { it.record }, target, replaceExisting = true,
-                                            ).isNotEmpty(),
-                                            onClick = {
-                                                bulkDraft = BulkDraft(currentDate, target, dayRecords.map { it.record })
-                                            },
-                                        ) { Text(bulkActionLabel(target)) }
+                                    val label = stringResource(R.string.handset_bulk_scope)
+                                    Text(label, style = MaterialTheme.typography.labelLarge)
+                                    PlannerMoreActions(label) { dismiss ->
+                                        AttendanceStatus.entries.forEach { target ->
+                                            DropdownMenuItem(
+                                                text = { Text(bulkActionLabel(target)) },
+                                                enabled = !bulkInProgress && !writing && bulkAttendanceTargets(
+                                                    dayRecords.map { it.record }, target, replaceExisting = true,
+                                                ).isNotEmpty(),
+                                                onClick = {
+                                                    dismiss()
+                                                    bulkDraft = BulkDraft(currentDate, target, dayRecords.map { it.record })
+                                                },
+                                            )
+                                        }
                                     }
                                 }
-                                HorizontalDivider(Modifier.padding(8.dp))
                             }
                             if (semesterId != null) item {
                                 Text(stringResource(R.string.semester_scope_bulk_help), Modifier.padding(horizontal = 16.dp))
@@ -307,46 +355,15 @@ fun DayView(
                                     subject = it.subject,
                                     semester = semesterCaptionLabel(captions[it.subject.semesterId]),
                                     onMove = if (moving) null else ({ moveSource = it }),
-                                    onPresent = {
-                                        viewModel.markPresent(it)
-                                    },
-                                    onAbsent = {
-                                        viewModel.markAbsent(it)
-                                    },
-                                    onCancel = {
-                                        viewModel.markCancelled(it)
-                                    })
+                                    marking = writing || bulkInProgress || moving,
+                                    onPresent = { mark(it.record, it.subject.name, AttendanceStatus.PRESENT) },
+                                    onAbsent = { mark(it.record, it.subject.name, AttendanceStatus.ABSENT) },
+                                    onCancel = { mark(it.record, it.subject.name, AttendanceStatus.CANCELLED) },
+                                )
                             }
                             item { Spacer(modifier = Modifier.height(16.dp)) }
                         }
                     }
-
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isAtTop,
-                        enter = slideInHorizontally { it } + scaleIn(),
-                        exit = slideOutHorizontally { it } + scaleOut(),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(16.dp)) {
-                        FloatingActionButton(
-                            onClick = {
-                                showAddClassDialog = true
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            }) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(Icons.Outlined.Add, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.day_view_add_extra),
-                                    style = AppTypography.labelMedium,
-                                )
-                            }
-                        }
-                    }
-
 
                     if (showAddClassDialog && loadedSubjects != null) {
                         if (subjects.isEmpty()) {
@@ -457,34 +474,40 @@ fun DayView(
                                 })
                         }
                     }
-                    if (showDatePicker) {
-                        DatePickerDialog(onDismissRequest = {
+
+                }
+            }
+            SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
+            if (showDatePicker) {
+                val datePickerState = rememberDatePickerState(
+                    initialSelectedDateMillis = currentDate.toPickerDateMillis(),
+                )
+                DatePickerDialog(onDismissRequest = {
+                    showDatePicker = false
+                }, confirmButton = {
+                    TextButton(
+                        enabled = datePickerState.selectedDateMillis != null,
+                        onClick = {
                             showDatePicker = false
-                        }, confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    showDatePicker = false
-                                    viewModel.loadDate(
-                                        date = datePickerState.selectedDateMillis?.fromPickerDateMillis() ?: LocalDate.now()
-                                    )
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                }) {
-                                Text(
-                                    stringResource(android.R.string.ok),
-                                    style = AppTypography.labelMedium,
-                                )
-                            }
-                        }, dismissButton = {
-                            TextButton(onClick = { showDatePicker = false }) {
-                                Text(
-                                    stringResource(android.R.string.cancel),
-                                    style = AppTypography.labelMedium,
-                                )
-                            }
+                            viewModel.loadDate(
+                                date = datePickerState.selectedDateMillis?.fromPickerDateMillis() ?: currentDate
+                            )
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         }) {
-                            DatePicker(state = datePickerState)
-                        }
+                        Text(
+                            stringResource(android.R.string.ok),
+                            style = AppTypography.labelMedium,
+                        )
                     }
+                }, dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text(
+                            stringResource(android.R.string.cancel),
+                            style = AppTypography.labelMedium,
+                        )
+                    }
+                }) {
+                    DatePicker(state = datePickerState)
                 }
             }
         }

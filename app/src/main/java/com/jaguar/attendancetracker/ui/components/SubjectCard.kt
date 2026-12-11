@@ -2,29 +2,31 @@ package com.jaguar.attendancetracker.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Create
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -33,9 +35,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.backend.entities.Subject
-import com.jaguar.attendancetracker.backend.enums.StatusColor
 import com.jaguar.attendancetracker.backend.enums.SubjectColor
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import kotlin.math.absoluteValue
@@ -72,19 +71,14 @@ fun SubjectCard(
     var showDeleteAlert by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
+    val colors = MaterialTheme.colorScheme
 
     val required = subject.requiredToMakeUp()
     val currentPercent = subject.attendancePercentage()
-    var animationTarget by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(currentPercent) {
-        animationTarget = (currentPercent / 100f).coerceIn(0f, 1f)
-    }
-
     val animatedProgress by animateFloatAsState(
-        targetValue = animationTarget,
-        animationSpec = tween(durationMillis = 500),
-        label = "ProgressAnimation"
+        targetValue = (currentPercent / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 280),
+        label = "Attendance progress"
     )
 
     ElevatedCard(
@@ -93,7 +87,7 @@ fun SubjectCard(
             .padding(horizontal = 8.dp)
             .clickable(onClick = { onClick(subject) }),
         colors = CardDefaults.cardColors()
-            .copy(containerColor = Color(SubjectColor.valueOf(subject.color).color(isDark)))
+            .copy(containerColor = colors.surfaceContainerLowest)
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -102,14 +96,16 @@ fun SubjectCard(
         ) {
             Column(
                 Modifier
-                    .padding(8.dp)
+                    .padding(12.dp)
                     .weight(1f)
             ) {
-                Text(
-                    text = subject.name,
-                    style = AppTypography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(10.dp).background(
+                        Color(SubjectColor.valueOf(subject.color).color(isDark)), CircleShape,
+                    ))
+                    Text(subject.name, style = AppTypography.titleLarge, color = colors.primary)
+                }
                 if (subject.isEnded) {
                     Text(stringResource(R.string.subject_scheduling_paused), style = AppTypography.labelMedium)
                 }
@@ -128,22 +124,28 @@ fun SubjectCard(
                     },
                     style = AppTypography.labelMedium,
                 )
-                Text(
-                    stringResource(R.string.subject_marked_summary, subject.attendedClasses, subject.totalClasses),
-                    style = AppTypography.bodyMedium,
-                )
-
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = { showEditDialog = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Create, stringResource(R.string.subject_edit_named, subject.name))
+                if (subject.totalClasses > 0) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.handset_present_count, subject.attendedClasses),
+                            style = AppTypography.labelLarge, color = colors.primary)
+                        Text(stringResource(R.string.handset_absent_count, subject.totalClasses - subject.attendedClasses),
+                            style = AppTypography.labelLarge, color = colors.onSurfaceVariant)
                     }
-                    IconButton(onClick = { showDeleteAlert = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Delete, stringResource(R.string.subject_delete_named, subject.name),
-                            tint = MaterialTheme.colorScheme.error)
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlannerActionIcon(Icons.Outlined.Create, stringResource(R.string.subject_edit_named, subject.name)) {
+                        showEditDialog = true
                     }
                     SubjectSchedulingAction(
                         subject.name, subject.isEnded, schedulingUpdating, onSetSchedulingPaused,
                     )
+                    PlannerMoreActions(stringResource(R.string.handset_actions_for, subject.name)) { dismiss ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.subject_delete_action), color = colors.error) },
+                            onClick = { dismiss(); showDeleteAlert = true },
+                        )
+                    }
                 }
 
             }
@@ -155,7 +157,9 @@ fun SubjectCard(
                 CircularProgressIndicator(
                     progress = { animatedProgress },
                     modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 8.dp,
+                    strokeWidth = 6.dp,
+                    color = colors.primary,
+                    trackColor = colors.primaryContainer,
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,28 +170,11 @@ fun SubjectCard(
                             fontWeight = FontWeight.Bold
                         ),
 
-                        color = when {
-                            currentPercent < subject.minAttendance - 5 -> Color(
-                                StatusColor.ALERT.color(
-                                    isSystemInDarkTheme()
-                                )
-                            )
+                        color = if (currentPercent < subject.minAttendance) colors.error else colors.primary,
 
-                            currentPercent > subject.minAttendance + 5 -> Color(
-                                StatusColor.GOOD.color(isSystemInDarkTheme())
-                            )
-
-                            else -> Color(
-                                StatusColor.WARNING.color(
-                                    isSystemInDarkTheme()
-                                )
-                            )
-                        }
                     )
                     Text(
-                        stringResource(R.string.attendance_present), style = AppTypography.bodySmall.copy(
-                            fontWeight = FontWeight.Thin
-                        ), color = MaterialTheme.colorScheme.onSurfaceVariant
+                        stringResource(R.string.attendance_present), style = AppTypography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -261,7 +248,7 @@ internal fun SubjectSchedulingAction(
         tooltip = { PlainTooltip { Text(stringResource(action)) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = { confirm = true }, enabled = !updating, modifier = Modifier.size(48.dp)) {
+        FilledTonalIconButton(onClick = { confirm = true }, enabled = !updating, modifier = Modifier.size(48.dp)) {
             if (paused) {
                 Icon(Icons.Outlined.PlayArrow, contentDescription = iconDescription)
             } else {

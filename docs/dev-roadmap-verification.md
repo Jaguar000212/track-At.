@@ -70,3 +70,10 @@ real notification delivery, OS restore, or handset accessibility.
 1. Ready PR: applicable build, JVM, lint and instrumentation checks on the reviewed SHA. Compilation is not instrumentation execution.
 2. Merged Dev: repeat cross-feature and integration cases on the combined build. Real notification timing, launcher display and external app behavior require a device.
 3. Public upgrade rehearsal: separate confirmation and isolated test. Use a previously released installation with synthetic history, a matching signer and an increased version code; do not uninstall to make an upgrade test pass. No promotion, signed build, tag or release is implied by this checklist.
+
+## Handset UI polish regression pass
+
+- **Day date picker:** Use Next to move to a different date, open the picker, and check both its heading and selected cell. Cancel, move again with Previous, and reopen. Confirm the date without changing it; Day must remain on the reviewed date.
+- **Back to Today:** At the bottom of Today, open Exams, Insights and Leave Planner in separate attempts. Use toolbar Back and system Back; verify Today retains the scroll anchor instead of jumping to the top, including after waiting on a subpage. Confirm Grades returns to Insights.
+- **Class and subject actions:** In Day verify that Present and Absent show the committed status, an acknowledgment and Undo. Undo should restore the prior status and totals (including a previous mark), never overwrite a newer record, and never offer to restore a removed extra. Move/cancel live in the row menu; use the separate Multiple classes menu for bulk changes. Verify no row controls or attendance rings are covered by an add action in Subjects or Timetable.
+- **Visual hierarchy and motion:** On a phone in light and dark themes, check neutral cards, accent and status contrast, readable attendance totals, tab fades, and forward/back direction. Repeat at large text, in RTL, and with system animations disabled. Grades should place its first inputs ahead of empty results; Leave Planner should place date and missed-class inputs ahead of its longer explanatory copy.
