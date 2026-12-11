@@ -1,11 +1,6 @@
 package com.jaguar.attendancetracker.ui.dashboard
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -31,24 +26,22 @@ import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -65,11 +58,11 @@ import androidx.navigation.NavHostController
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.backend.entities.SemesterWithSubjects
-import com.jaguar.attendancetracker.backend.entities.Subject
 import com.jaguar.attendancetracker.backend.enums.StatusColor
 import com.jaguar.attendancetracker.navigation.Destinations
 import com.jaguar.attendancetracker.ui.components.EditSemesterBottomSheet
 import com.jaguar.attendancetracker.ui.components.EditSubjectBottomSheet
+import com.jaguar.attendancetracker.ui.components.PlannerAddButton
 import com.jaguar.attendancetracker.ui.components.SubjectCard
 import com.jaguar.attendancetracker.ui.theme.AppTypography
 import java.util.UUID
@@ -211,7 +204,6 @@ fun Dashboard(
 private fun ActiveDashboard(
     viewModel: DashboardViewModel, navController: NavHostController, onRollover: (UUID) -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
     var showAddSubjectDialog by remember { mutableStateOf(false) }
     var showAddSemesterDialog by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -221,12 +213,6 @@ private fun ActiveDashboard(
     var expanded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val listState = rememberLazyListState()
-    val isAtTop by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         when (uiState) {
             DashboardState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -268,6 +254,12 @@ private fun ActiveDashboard(
                         state = listState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        item(key = "add_subject") {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.End) {
+                                PlannerAddButton(R.string.subjects_add_subject) { showAddSubjectDialog = true }
+                            }
+                        }
                         semesters.forEach { semesterWithSubjects ->
                             val semester = semesterWithSubjects.semester
                             val id = semester.id.toString()
@@ -301,7 +293,7 @@ private fun ActiveDashboard(
                                 if (semesterWithSubjects.subjects.isEmpty()) {
                                     item {
                                         Text(
-                                            "No subjects in this semester.",
+                                            stringResource(R.string.handset_empty_term),
                                             style = AppTypography.bodySmall,
                                             modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 8.dp)
                                         )
@@ -315,9 +307,7 @@ private fun ActiveDashboard(
                                             availableSemesters = semesters.map { it.semester },
                                             onClick = {
                                                 navController.navigate("${Destinations.SUBJECT.route}/${it.id}") {
-                                                    popUpTo(Destinations.TODAY.route) {
-                                                        inclusive = false
-                                                    }
+                                                    launchSingleTop = true
                                                 }
                                             },
                                             onEdit = { viewModel.editSubject(it) },
@@ -340,32 +330,6 @@ private fun ActiveDashboard(
                             }
                         }
                         item { Spacer(modifier = Modifier.height(16.dp)) }
-                    }
-                }
-                AnimatedVisibility(
-                    visible = isAtTop && semesters.isNotEmpty(),
-                    enter = slideInHorizontally { it } + scaleIn(),
-                    exit = slideOutHorizontally { it } + scaleOut(),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp)) {
-                    FloatingActionButton(
-                        onClick = {
-                            showAddSubjectDialog = true
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        }, modifier = Modifier.align(Alignment.BottomEnd)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.subjects_add_subject),
-                                style = AppTypography.labelMedium,
-                            )
-                        }
                     }
                 }
                 if (showAddSubjectDialog && semesters.isNotEmpty()) {

@@ -130,17 +130,11 @@ class DayViewModel @Inject constructor(
         }
     }
 
-    fun markPresent(record: AttendanceWithSubject) {
-        viewModelScope.launch { attendanceRepo.markPresent(record) }
-    }
+    internal suspend fun markReviewed(record: AttendanceRecord, status: AttendanceStatus): Boolean =
+        _currentDate.value == record.date && attendanceRepo.markReviewedOccurrence(record, status)
 
-    fun markAbsent(record: AttendanceWithSubject) {
-        viewModelScope.launch { attendanceRepo.markAbsent(record) }
-    }
-
-    fun markCancelled(record: AttendanceWithSubject) {
-        viewModelScope.launch { attendanceRepo.markCancelled(record) }
-    }
+    internal suspend fun undoReviewedMark(record: AttendanceRecord, status: AttendanceStatus): Boolean =
+        attendanceRepo.undoReviewedMark(record, status)
 
     fun addExtraClass(record: AttendanceRecord) {
         viewModelScope.launch {

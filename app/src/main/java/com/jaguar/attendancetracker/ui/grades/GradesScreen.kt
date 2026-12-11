@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,12 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
-import com.jaguar.attendancetracker.ui.components.PlannerEditorGuide
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.jaguar.attendancetracker.ui.components.PlannerInfo
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val DraftSaver = listSaver<List<GradeDraft>, String>(
     save = { rows -> rows.flatMap { listOf(it.id, it.prior.toString(), it.label, it.credits, it.points, it.counts.toString()) } },
@@ -76,6 +77,7 @@ internal fun GradesScreen(viewModel: GradesViewModel = hiltViewModel()) {
     val semester = if (resultsAvailable) GradeCalculation.calculate(
         weights.filterIndexed { index, _ -> !rows[index].prior }, requireNotNull(scale),
     ) else null
+    val hasGpa = semester?.displayGpa() != null || all?.displayGpa() != null
     fun update(row: GradeDraft) { rows = rows.map { if (it.id == row.id) row else it } }
     fun fileAction(action: GradeFileAction) {
         if (busy) return
@@ -112,9 +114,15 @@ internal fun GradesScreen(viewModel: GradesViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(stringResource(R.string.grades_title), style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() })
-                PlannerEditorGuide(stringResource(R.string.grades_guide_title), stringResource(R.string.grades_guide))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.grades_title), style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f).semantics { heading() })
+                    PlannerInfo(stringResource(R.string.grades_guide_title), stringResource(R.string.grades_guide))
+                }
+                if (!hasGpa && resultsAvailable) {
+                    Text(stringResource(R.string.handset_grades_start), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             item {
                 OutlinedTextField(
@@ -124,12 +132,12 @@ internal fun GradesScreen(viewModel: GradesViewModel = hiltViewModel()) {
                     keyboardOptions = decimalKeyboard, modifier = Modifier.fillMaxWidth(),
                 )
             }
-            item {
+            if (hasGpa || !resultsAvailable) item {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GradeResult(stringResource(R.string.grades_sgpa), semester)
-                        GradeResult(stringResource(R.string.grades_cgpa), all)
+                        if (semester?.displayGpa() != null) GradeResult(stringResource(R.string.grades_sgpa), semester)
+                        if (all?.displayGpa() != null) GradeResult(stringResource(R.string.grades_cgpa), all)
                         if (!resultsAvailable) Text(stringResource(R.string.grades_invalid))
                     }
                 }

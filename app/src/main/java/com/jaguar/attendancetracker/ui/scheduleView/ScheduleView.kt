@@ -1,16 +1,12 @@
 package com.jaguar.attendancetracker.ui.scheduleView
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,31 +16,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Add
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,11 +47,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,15 +59,16 @@ import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.daos.TimetableEntry
 import com.jaguar.attendancetracker.backend.daos.group
 import com.jaguar.attendancetracker.ui.components.AddSessionBottomSheet
+import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
+import com.jaguar.attendancetracker.ui.components.PlannerAddButton
 import com.jaguar.attendancetracker.ui.components.ScheduleCard
 import com.jaguar.attendancetracker.ui.components.semesterCaptionLabel
-import com.jaguar.attendancetracker.ui.components.LocalSemesterScope
 import com.jaguar.attendancetracker.ui.theme.AppTypography
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun DayHeader(
@@ -132,9 +124,6 @@ fun ScheduleView(
     }
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
-    val isAtTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
-    }
 
     val subjectsSchedulable by viewModel.getAllSubjects().collectAsStateWithLifecycle(emptyList())
 
@@ -220,6 +209,9 @@ fun ScheduleView(
                                 if (!isEditMode && onImportTimetable != null) {
                                     Button(onClick = onImportTimetable) { Text(stringResource(R.string.starter_title)) }
                                 }
+                                if (!isEditMode) PlannerAddButton(R.string.timetable_add_class) {
+                                    showAddScheduleDialog = true
+                                }
                             }
                         } else {
                             Column(Modifier.fillMaxSize()) {
@@ -247,6 +239,12 @@ fun ScheduleView(
                                             onClick = { baseline = entries; draft = entries },
                                             enabled = entries.groupingBy { it.order.group }.eachCount().values.any { it > 1 },
                                         ) { Text(stringResource(R.string.timetable_reorder_action)) }
+                                    }
+                                }
+                                if (!isEditMode) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.End) {
+                                        PlannerAddButton(R.string.timetable_add_class) { showAddScheduleDialog = true }
                                     }
                                 }
                                 LazyColumn(
@@ -334,33 +332,7 @@ fun ScheduleView(
                                 }
                             }
                         }
-                        AnimatedVisibility(
-                            visible = isAtTop && !isEditMode,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(16.dp),
-                            enter = slideInHorizontally { it } + scaleIn(),
-                            exit = slideOutHorizontally { it } + scaleOut(),
-                        ) {
-                            FloatingActionButton(
-                                onClick = {
-                                    showAddScheduleDialog = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                },
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        stringResource(R.string.timetable_add_class),
-                                        style = AppTypography.labelMedium,
-                                    )
-                                }
-                            }
-                        }
+
                     }
                     if (showAddScheduleDialog) {
                         AddSessionBottomSheet(

@@ -146,7 +146,7 @@ class CampusBriefWidgetTest {
         val activity = compose.activity
         val originalLaunch = Intent(activity.intent)
         compose.runOnIdle { activity.startActivity(start) }
-        compose.onNodeWithText(context.getString(R.string.today_open_day_view)).assertIsDisplayed()
+        assertTodayAttendanceActionIsReachable(context)
         compose.onNodeWithText(context.getString(R.string.exams_intro)).assertDoesNotExist()
 
         val reminder = examReminderIntent(context)
@@ -162,7 +162,7 @@ class CampusBriefWidgetTest {
             assertTrue(originalLaunch.filterEquals(activity.intent))
             activity.onBackPressedDispatcher.onBackPressed()
         }
-        compose.onNodeWithText(context.getString(R.string.today_open_day_view)).assertIsDisplayed()
+        assertTodayAttendanceActionIsReachable(context)
         compose.onNodeWithText(context.getString(R.string.exams_intro)).assertDoesNotExist()
     }
 
@@ -198,8 +198,15 @@ class CampusBriefWidgetTest {
             assertTrue(originalLaunch.filterEquals(activity.intent))
             activity.onBackPressedDispatcher.onBackPressed()
         }
-        compose.onNodeWithText(context.getString(R.string.today_open_day_view)).assertIsDisplayed()
+        assertTodayAttendanceActionIsReachable(context)
         compose.onNodeWithText(title).assertDoesNotExist()
+    }
+
+    private fun assertTodayAttendanceActionIsReachable(context: android.content.Context) {
+        val label = context.getString(R.string.today_open_day_view)
+        // Returning to Today can preserve an existing scroll position.
+        compose.onNodeWithTag("today-list").performScrollToNode(hasText(label))
+        compose.onNodeWithText(label).assertIsDisplayed()
     }
 
     private fun record(subjectId: UUID, date: LocalDate, status: AttendanceStatus?) =

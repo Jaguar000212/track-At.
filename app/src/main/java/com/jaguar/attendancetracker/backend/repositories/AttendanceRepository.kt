@@ -44,17 +44,11 @@ class AttendanceRepository @Inject constructor(
         expected: Set<AttendanceRecord>,
     ): Boolean = attendanceRecordDao.applyBulkMark(date, target, replaceExisting, expected)
 
-    suspend fun markPresent(recordWithSubject: AttendanceWithSubject) {
-        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.PRESENT)
-    }
+    suspend fun markReviewedOccurrence(record: AttendanceRecord, status: AttendanceStatus): Boolean =
+        attendanceRecordDao.markReviewedOccurrence(record, status)
 
-    suspend fun markAbsent(recordWithSubject: AttendanceWithSubject) {
-        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.ABSENT)
-    }
-
-    suspend fun markCancelled(recordWithSubject: AttendanceWithSubject) {
-        attendanceRecordDao.markReviewedOccurrence(recordWithSubject.record, AttendanceStatus.CANCELLED)
-    }
+    suspend fun undoReviewedMark(previous: AttendanceRecord, applied: AttendanceStatus): Boolean =
+        attendanceRecordDao.undoReviewedMark(previous, applied)
 
     suspend fun getAttendanceBySubject(
         subjectId: UUID

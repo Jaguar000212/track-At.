@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,13 +44,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jaguar.attendancetracker.R
+import com.jaguar.attendancetracker.ui.components.PlannerInfo
 import com.jaguar.attendancetracker.ui.components.fromPickerDateMillis
 import com.jaguar.attendancetracker.ui.components.toPickerDateMillis
-import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun LeaveScreen(viewModel: LeaveViewModel = hiltViewModel()) {
@@ -92,13 +94,14 @@ internal fun LeaveContent(state: LeaveScreenState, today: LocalDate) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.extraLarge) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.leave_title), style = MaterialTheme.typography.headlineLarge,
-                            modifier = Modifier.semantics { heading() })
-                        Text(stringResource(R.string.leave_intro))
-                    }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.leave_title), style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f).semantics { heading() })
+                    PlannerInfo(stringResource(R.string.leave_title),
+                        stringResource(R.string.leave_intro) + "\n\n" + stringResource(R.string.leave_coverage))
                 }
+                Text(stringResource(R.string.handset_leave_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item {
                 OutlinedButton(onClick = { choosing = LeaveDateField.START }, modifier = Modifier.fillMaxWidth()) {
@@ -115,7 +118,6 @@ internal fun LeaveContent(state: LeaveScreenState, today: LocalDate) {
                 LeaveScreenState.Unavailable -> item { Text(stringResource(R.string.leave_load_error)) }
                 is LeaveScreenState.Ready -> if (facts != null) {
                     item { LeaveSection(R.string.leave_attendance) }
-                    item { Text(stringResource(R.string.leave_coverage)) }
                     if (facts.subjects.isEmpty()) item { Text(stringResource(R.string.leave_no_subjects)) }
                     if (facts.subjects.isNotEmpty()) item {
                         if (savedComparison == null) {
@@ -215,6 +217,14 @@ private fun LeaveSubjectCard(
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(facts.subject.name, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() })
+            OutlinedTextField(
+                value = input, onValueChange = { if (it.length <= 16) changeInput(it) },
+                singleLine = true, isError = invalid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                label = { Text(stringResource(R.string.leave_manual_for, facts.subject.name)) },
+                supportingText = { Text(stringResource(R.string.leave_manual_example)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             val counts = facts.verifiedCounts
             Text(stringResource(R.string.leave_actual_heading), style = MaterialTheme.typography.labelLarge)
             Text(if (counts == null) stringResource(R.string.leave_counts_unverified)
@@ -226,14 +236,6 @@ private fun LeaveSubjectCard(
                 Text(stringResource(R.string.leave_target, facts.subject.minAttendance))
             }
             Text(stringResource(R.string.leave_known_entries, facts.knownTimetableMisses, facts.knownUnmarkedExtras))
-            OutlinedTextField(
-                value = input, onValueChange = { if (it.length <= 16) changeInput(it) },
-                singleLine = true, isError = invalid,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = { Text(stringResource(R.string.leave_manual_for, facts.subject.name)) },
-                supportingText = { Text(stringResource(R.string.leave_manual_example)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
             val result = when {
                 invalid -> stringResource(R.string.leave_invalid_manual)
                 estimate is LeaveProjection.Estimate -> {
