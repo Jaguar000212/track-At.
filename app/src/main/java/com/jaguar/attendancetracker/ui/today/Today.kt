@@ -94,6 +94,16 @@ internal fun Today(
         planningFlow.collectAsStateWithLifecycle(initialValue = TodayPlanning.Loading)
     }
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
+    // Capture the saved position once on entry, never in response to scrolling.
+    val restoring = remember(listState) { listState.firstVisibleItemIndex > 0 }
+    if (restoring &&
+        (state is TodayState.Loading || (state is TodayState.Ready && planning is TodayPlanning.Loading))
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            CircularProgressIndicator(Modifier.padding(24.dp))
+        }
+        return
+    }
     TodayContent(state, openDayView, openDashboard, openExams, openLeave, openInsights, openAgenda,
         planning, openBoard, addTask, addExam, logClass, viewModel::quickMark, viewModel::undoQuickMark, captions, semesterId, listState)
 }
@@ -146,12 +156,7 @@ internal fun TodayContent(
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val roomy = useTodayBriefPair(maxWidth.value, LocalDensity.current.fontScale)
-        // Keep the saved position while a restarted flow temporarily has fewer rows.
-        if (listState.firstVisibleItemIndex > 0 &&
-            (state is TodayState.Loading || (state is TodayState.Ready && planning is TodayPlanning.Loading))
-        ) {
-            CircularProgressIndicator(Modifier.padding(24.dp))
-        } else LazyColumn(
+        LazyColumn(
             state = listState,
             modifier = Modifier.widthIn(max = if (roomy) 840.dp else 640.dp)
                 .fillMaxWidth().testTag("today-list"),
@@ -260,6 +265,11 @@ internal fun TodayContent(
                     }
                 }
             }
+            if (attendanceFocus == null) item(key = "record-attendance") {
+                OutlinedButton(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.today_open_day_view))
+                }
+            }
             item(key = "planner-links") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     TodayHeading(stringResource(R.string.handset_planner_heading))
@@ -317,12 +327,6 @@ internal fun TodayContent(
                     }
                 }
             }
-            if (attendanceFocus == null) item {
-                OutlinedButton(onClick = openDayView, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.today_open_day_view))
-                }
-            }
-
         }
         SnackbarHost(feedback, Modifier.align(Alignment.BottomCenter))
     }
