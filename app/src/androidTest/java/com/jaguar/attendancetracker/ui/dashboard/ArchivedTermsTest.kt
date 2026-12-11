@@ -18,7 +18,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jaguar.attendancetracker.R
 import com.jaguar.attendancetracker.backend.AttendanceDatabase
 import com.jaguar.attendancetracker.backend.entities.AttendanceRecord
-import com.jaguar.attendancetracker.backend.entities.AttendanceWithSubject
 import com.jaguar.attendancetracker.backend.entities.SessionRecord
 import com.jaguar.attendancetracker.backend.entities.Semester
 import com.jaguar.attendancetracker.backend.entities.Subject
@@ -149,7 +148,7 @@ class ArchivedTermsTest {
                 repeat(2) { ensureOperationalAttendanceForDate(nextWeek, attendance, schedules) }
                 assertEquals(setOf(prior.id), attendance.getAttendanceBySubject(second.id).map { it.id }.toSet())
                 assertEquals(listOf(aSlot.id), attendance.getAttendanceByDate(nextWeek).map { it.sessionId })
-                attendance.markPresent(AttendanceWithSubject(prior, second))
+                assertTrue(attendance.markReviewedOccurrence(prior, AttendanceStatus.PRESENT))
                 assertEquals(prior.copy(status = AttendanceStatus.PRESENT), attendance.getAttendanceBySubject(second.id).single())
 
                 val exported = PlannerRestoreRepository(db).createBackup()
@@ -237,7 +236,7 @@ class ArchivedTermsTest {
             val manual = extra.copy(id = java.util.UUID.randomUUID(), date = later)
             assertTrue(attendance.addAttendance(manual))
             // Stale edit snapshots and explicit marking cannot reset the pause or overwrite totals.
-            attendance.markAbsent(AttendanceWithSubject(old, subject))
+            assertTrue(attendance.markReviewedOccurrence(old, AttendanceStatus.ABSENT))
             schedule.editSubject(subject.copy(name = "Renamed"))
             val paused = subject.copy(isEnded = true, name = "Renamed", totalClasses = 2)
             assertEquals(paused, db.subjectDao().getOne(subject.id))
