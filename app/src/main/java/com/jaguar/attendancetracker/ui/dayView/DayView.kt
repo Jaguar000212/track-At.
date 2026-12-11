@@ -57,8 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -106,7 +106,7 @@ fun DayView(
     val captions by viewModel.semesterCaptions.collectAsStateWithLifecycle(initialValue = emptyMap())
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var feedbackJob by remember { mutableStateOf<Job?>(null) }
     var writing by remember { mutableStateOf(false) }
 
@@ -121,23 +121,23 @@ fun DayView(
             finally { writing = false }
 
             if (!saved) {
-                messages.showSnackbar(context.getString(R.string.handset_attendance_stale))
+                messages.showSnackbar(resources.getString(R.string.handset_attendance_stale))
                 return@launch
             }
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             val undoable = status != AttendanceStatus.CANCELLED
             if (messages.showSnackbar(
                 message = if (status == AttendanceStatus.CANCELLED && record.classType == ClassType.EXTRA)
-                    context.getString(R.string.handset_extra_removed, name)
-                else context.getString(R.string.handset_attendance_saved, name, context.getString(attendanceStatusLabel(status))),
-                actionLabel = if (undoable) context.getString(R.string.quick_class_undo) else null,
+                    resources.getString(R.string.handset_extra_removed, name)
+                else resources.getString(R.string.handset_attendance_saved, name, resources.getString(attendanceStatusLabel(status))),
+                actionLabel = if (undoable) resources.getString(R.string.quick_class_undo) else null,
                 withDismissAction = undoable,
                 duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
             ) == SnackbarResult.ActionPerformed) {
                 val restored = try { viewModel.undoReviewedMark(record, status) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { false }
-                messages.showSnackbar(context.getString(if (restored) R.string.handset_mark_undone else R.string.quick_class_undo_failed))
+                messages.showSnackbar(resources.getString(if (restored) R.string.handset_mark_undone else R.string.quick_class_undo_failed))
             }
         }
     }
